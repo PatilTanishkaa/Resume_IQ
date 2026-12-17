@@ -12,7 +12,11 @@ function fromProfile(profile) {
         "Leadership positions": "Leadership",
       }[f.section] ?? f.section;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(Object.values(f.fields).join(" | "));
+    groups.get(key).push(
+      Object.values(f.fields)
+        .map((v) => (Array.isArray(v) ? v.join(", ") : v))
+        .join(" | "),
+    );
   }
   return {
     title: "My resume",
@@ -106,12 +110,13 @@ export default function Builder({
     set({ ...v, ...values });
     change(true);
   }
+  const visible = v.blocks.filter((b) => !b.hidden);
   function save(draft) {
     run(async () => {
-      const { blocks, title, jobId, size, margin, template } = v;
+      const { title, jobId, size, margin, template } = v;
       open(
         await client.post(base, {
-          blocks,
+          blocks: visible.map(({ heading, entries }) => ({ heading, entries })),
           title,
           jobId: jobId || undefined,
           size,
@@ -155,7 +160,7 @@ export default function Builder({
             {versions.map((r) => (
               <option key={r._id} value={r._id}>
                 {r.title} · {r.draft ? "Draft" : "Final"} ·{" "}
-                {new Date(r.createdAt).toLocaleString()}
+                {new Date(r.createdAt).toLocaleDateString()}
               </option>
             ))}
           </select>
@@ -243,14 +248,14 @@ export default function Builder({
         <div className="row">
           <button
             className="btn"
-            disabled={!v.blocks.length}
+            disabled={!visible.length}
             onClick={() => save(false)}
           >
             {v._id && !dirty
               ? "Duplicate / restore as new"
               : "Save final version"}
           </button>
-          <button disabled={!v.blocks.length} onClick={() => save(true)}>
+          <button disabled={!visible.length} onClick={() => save(true)}>
             Save draft
           </button>
           {v._id && (
@@ -311,7 +316,20 @@ export default function Builder({
               });
             return (
               <div className="panel stack" key={i}>
-                <strong>{b.heading || "Contact / source"}</strong>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!b.hidden}
+                    onChange={() =>
+                      edit({
+                        blocks: v.blocks.map((item, j) =>
+                          i === j ? { ...item, hidden: !item.hidden } : item,
+                        ),
+                      })
+                    }
+                  />{" "}
+                  Include {b.heading || "contact details"}
+                </label>
                 <Controls
                   array={v.blocks}
                   index={i}
@@ -329,7 +347,7 @@ export default function Builder({
         </div>
         <div>
           <h3 className="mb-3">A4 preview</h3>
-          <Paper v={v} />
+          <Paper v={{ ...v, blocks: visible }} />
           <small>
             Approximate continuous preview. Export determines final page breaks.
           </small>
@@ -342,7 +360,7 @@ export default function Builder({
           <option value="">Choose a previous version</option>
           {versions.map((r) => (
             <option key={r._id} value={r._id}>
-              {r.title} · {new Date(r.createdAt).toLocaleString()}
+              {r.title} · {new Date(r.createdAt).toLocaleDateString()}
             </option>
           ))}
         </select>

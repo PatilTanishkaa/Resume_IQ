@@ -1,3 +1,4 @@
+import { choices, Suggest, multi } from "../components/Suggest";
 import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -19,11 +20,12 @@ function Progress({ value }) {
         <h3>Profile completion</h3>
         <strong className="accent">{value}%</strong>
       </div>
-      <progress className="w-full my-3" max="100" value={value} />
-      <p>
-        Confirm personal information, career preferences, education, technical
-        skills, professional skills and a project or experience.
-      </p>
+      <progress
+        aria-label="Profile completion"
+        className="w-full my-3"
+        max="100"
+        value={value}
+      />
     </div>
   );
 }
@@ -88,11 +90,32 @@ function Entry({ record, data, onSave, cancel, busy, error }) {
   const [issue, setIssue] = useState("");
   function submit(e) {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
     const values = Object.fromEntries(
       [...new FormData(e.currentTarget)]
         .map(([k, v]) => [k, v.trim()])
         .filter(([, v]) => v),
     );
+    for (const name of multi) {
+      const list = form
+        .getAll(name)
+        .map((v) => v.trim())
+        .filter(Boolean);
+      if (list.length) values[name] = list;
+    }
+    if (
+      ["Technical skills", "Professional skills", "Languages"].includes(
+        section,
+      ) &&
+      data.facts.some(
+        (f) =>
+          f.id !== record.id &&
+          f.section === section &&
+          String(f.fields[data.sections[section][0]]).toLowerCase() ===
+            values[data.sections[section][0]]?.toLowerCase(),
+      )
+    )
+      return setIssue("This entry already exists.");
     if (
       values["Start date"] &&
       values["End date"] &&
@@ -119,6 +142,14 @@ function Entry({ record, data, onSave, cancel, busy, error }) {
             defaultValue: fields[name] || "",
             maxLength: 2000,
           };
+          if (choices[name])
+            return (
+              <Suggest
+                key={name}
+                {...props}
+                onEdit={() => setConfirmed(false)}
+              />
+            );
           const long = /summary|Description|Responsibilities|achievements/.test(
             name,
           );
@@ -162,12 +193,8 @@ function Entry({ record, data, onSave, cancel, busy, error }) {
           disabled={busy}
           onChange={(e) => setConfirmed(e.target.checked)}
         />
-        I confirm this entry is accurate.
+        This is accurate
       </label>
-      <small>
-        Editing resets confirmation. Your confirmation is separate from
-        independent verification.
-      </small>
       {(issue || error) && <p role="alert">{issue || error}</p>}
       <div className="flex gap-5">
         <button className="btn" disabled={busy}>
@@ -257,10 +284,7 @@ export default function Career({ edit }) {
   return (
     <div className="grid gap-4">
       <Progress value={data.completion} />
-      <p>
-        Save an entry as a draft or confirm it yourself. Independent
-        verification is unavailable.
-      </p>
+
       {error && (
         <p className="sticky top-2 panel" role="alert">
           {error}
@@ -302,11 +326,8 @@ export default function Career({ edit }) {
             {!rows.length && <small>No entries yet</small>}
             {rows.map((f) => (
               <div key={f.id} className="entry">
-                <strong>{f.fields[names[0]]}</strong>
-                <small>
-                  {f.confirmedAt ? "Confirmed by you" : "Draft"} ·{" "}
-                  {f.source === "resume" ? "Resume" : "Manual"}
-                </small>
+                <strong>{[f.fields[names[0]]].flat().join(", ")}</strong>
+                {!f.confirmedAt && <small>Draft</small>}
                 <div className="flex gap-4">
                   <button
                     disabled={busy}

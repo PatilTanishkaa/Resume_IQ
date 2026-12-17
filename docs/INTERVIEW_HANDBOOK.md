@@ -145,7 +145,7 @@ A responsibility query compares with work, internships and projects. A title que
 
 **Built.** Applicant tracking systems organize applications, parse candidate records and support employer-specific screening. Employers can configure different rules or use a human review. ResumeIQ has no private employer model. The exact display label is “ResumeIQ Estimated ATS Compatibility Score”. It cannot predict shortlisting.
 
-In ai-service/app/scoring.py, analyze removes lines containing common demographic labels from scoring input, calls resume and job, builds unique skill groups, calls eligibility.assess and compares passage queries. Read scoring.json alongside the code. Current engineering weights are version 2.0.0, with a runtime digest appended to identify configuration and source differences.
+In ai-service/app/scoring.py, analyze removes lines containing common demographic labels from scoring input, calls resume and job, builds unique skill groups, calls eligibility.assess and compares passage queries. Read scoring.json alongside the code. Current engineering weights are version 2.1.0, with a runtime digest appended to identify configuration and source differences.
 
 | Component | Weight | What to calculate |
 |---|---:|---|
@@ -161,7 +161,7 @@ In ai-service/app/scoring.py, analyze removes lines containing common demographi
 
 For each applicable component, effective weight = base weight × 100 / W. Multiply by its raw fraction. The API rounds contributions to four places and the overall display to two. Compare the raw components before comparing totals. No mandatory skills in the job means that criterion is inapplicable. Explicit SQL with no evidence means a miss. A repeated term does not create multiple matches. Six repetitions constituting over 8% of tokens may trigger a formatting issue.
 
-**Observed contrast.** In the synthetic browser job, Python and SQL are both on the reviewed resume. Only Python is imported into the confirmed profile. The report shows 90.78 with missing Tableau, yet the 2025 graduation statement conflicts with 2026. eligibility.assess separately returns Does not meet requirement. An absent graduation year produces Insufficient information. Never translate CGPA to percent using a guessed multiplier.
+**Earlier 2.0.0 example.** In the synthetic browser job, Python and SQL are both on the reviewed resume. Only Python is imported into the confirmed profile. The report shows 90.78 with missing Tableau, yet the 2025 graduation statement conflicts with 2026. eligibility.assess separately returns Does not meet requirement. An absent graduation year produces Insufficient information. Never translate CGPA to percent using a guessed multiplier.
 
 **Trade-off and future work.** Deterministic components explain changes and support tests. Very sparse JDs can give misleadingly high weights to formatting. Different weighting schemes must be assessed with independently labeled requirements across industries and layouts. Current filtering does not establish fairness.
 
@@ -185,7 +185,7 @@ Provider requests have per-operation network timeouts, a response byte cap, no r
 
 **Built.** RAG supplies current evidence at inference time. Training would adjust model parameters. Updating a profile here changes MongoDB and the next context, with no parameter update.
 
-1. backend/routes/studio.js context() reads an owned report, job and confirmed resume. facts() retrieves the owner's confirmed facts. The profile contains stable IDs, timestamps, source and confirmation. The smaller internal projection omits unnecessary metadata.
+1. backend/routes/studio.js context() reads an owned report, job and owner-scoped resume. facts() retrieves the owner's confirmed facts. The profile contains stable IDs, timestamps, source and confirmation. The smaller internal projection omits unnecessary metadata.
 2. studio.retrieve checks userId and confirmed again. The optional section filters the candidate pool. One fact is a chunk. Splitting a project into unrelated sentences might detach an achievement from its actual project.
 3. The target concatenates job title, required and preferred terms and duties. Rank = 3 × matched required count + matched preferred count + fraction of target tokens shared + cosine if available. Two required hits, one preferred, 0.25 overlap and 0.70 cosine give 7.95 ranking units. This is an ordering value, not a percentage.
 4. At most twelve records are selected. A bounded set of 200 facts makes per-request ranking practical. The existing encoder is reused. Unavailable embeddings leave lexical ranking intact.

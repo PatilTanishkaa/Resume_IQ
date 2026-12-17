@@ -2,43 +2,26 @@ import { useContext, useEffect, useState } from "react";
 import { UploadCloud, FileText, History } from "lucide-react";
 import { api } from "../services/api";
 import { Auth } from "../context/Providers";
-import { ScoreReport, List } from "../components/AnalysisReport";
-const steps = ["Resume", "Review", "Job description", "Analyze", "Report"];
+import { ScoreReport } from "../components/AnalysisReport";
+const steps = [
+  "Upload resume",
+  "Job description",
+  "Match report",
+  "Tailor resume",
+];
 export default function Analyzer() {
   const { user } = useContext(Auth);
   const options = { headers: { "X-Account": user.id }, timeout: 100000 };
-  const [imported, markImported] = useState("");
-  const [categories, setCategories] = useState([]);
-  function importSkill(e) {
-    e.preventDefault();
-    const { skill, category } = Object.fromEntries(
-      new FormData(e.currentTarget),
-    );
-    if (
-      !confirm(
-        "Confirm that you have this skill and add " +
-          skill +
-          " to your Master Career Profile?",
-      )
-    )
-      return;
-    run("Adding skill", async () => {
-      await api.post(
-        "/resumes/" + cv._id + "/import-skill",
-        { skill, category, confirm: true, revision: cv.__v },
-        options,
-      );
-      markImported(skill);
-    });
-  }
+  const [skillData, setSkills] = useState(),
+    [added, mark] = useState("");
+  const [title, setTitle] = useState("");
+  const [external, consent] = useState(false);
   const [step, go] = useState(0),
     [busy, setBusy] = useState(""),
     [error, setError] = useState(""),
     [progress, setProgress] = useState(0);
-  const [file, choose] = useState(),
-    [consent, agree] = useState(false);
+  const [file, choose] = useState();
   const [cv, setCv] = useState(),
-    [text, setText] = useState(""),
     [job, setJob] = useState(),
     [jd, setJd] = useState(""),
     [report, setReport] = useState();
@@ -72,17 +55,21 @@ export default function Analyzer() {
     run("Loading history", () => load(0));
   }, []);
   function show(row) {
-    markImported("");
     setCv(row);
-    setText(row.text);
+    mark("");
+    setSkills(null);
+
     go(1);
   }
   function target(row) {
     setJob(row);
+    setTitle("");
     setJd(row.text);
-    go(2);
+    go(1);
   }
-  function upload() {
+  function upload(file) {
+    if (!file || busy) return;
+    choose(file);
     run("Uploading and extracting text", async () => {
       const body = new FormData();
       body.append("file", file);
@@ -95,38 +82,36 @@ export default function Analyzer() {
       });
       show(row);
       choose(null);
-      agree(false);
-      await load(0);
-    });
-  }
-  function review(confirmed) {
-    run("Checking resume", async () => {
-      const row = await api.patch(
-        "/resumes/" + cv._id,
-        { text, confirmed, revision: cv.__v },
-        options,
-      );
-      show(row);
-      if (confirmed) go(2);
-    });
-  }
-  function parse() {
-    run("Reading requirements", async () => {
-      target(await api.post("/jobs/analyze", { text: jd }, options));
+
       await load(0);
     });
   }
   function analyze() {
-    run("Matching evidence and calculating score", async () => {
-      setReport(
-        await api.post(
-          "/ats/analyze",
-          { resumeId: cv._id, jobId: job._id },
-          options,
-        ),
+    run("Comparing your resume", async () => {
+      const role =
+        job?.text === jd.trim()
+          ? job
+          : await api.post(
+              "/jobs/analyze",
+              {
+                text: title.trim()
+                  ? "Job title: " + title.trim() + "\n" + jd
+                  : jd,
+                external,
+              },
+              options,
+            );
+      target(role);
+      consent(false);
+      const row = await api.post(
+        "/ats/analyze",
+        { resumeId: cv._id, jobId: role._id },
+        options,
       );
-      go(4);
+      setReport(row);
+      go(2);
       await load(0);
+      window.scrollTo(0, 0);
     });
   }
   function remove(path) {
@@ -140,7 +125,7 @@ export default function Analyzer() {
         setReport(null);
         setCv(null);
         setJob(null);
-        setText("");
+
         setJd("");
         go(0);
         await load(0);
@@ -151,12 +136,13 @@ export default function Analyzer() {
       const row = await api.get(path, options);
       if (type === "reports") {
         setReport(row);
-        go(4);
+        setJob(await api.get("/jobs/" + row.jobId, options));
+        go(2);
       }
       if (type === "resumes") show(row);
       if (type === "jobs") {
         target(row);
-        if (!cv?.confirmed) go(0);
+        if (!cv) go(0);
       }
       window.scrollTo(0, 0);
     });
@@ -173,299 +159,220 @@ export default function Analyzer() {
   }
   return (
     <fieldset disabled={!!busy} className="analysis grid gap-5 min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="row justify-between">
         <h2>Resume match</h2>
         <button
           className="accent"
           onClick={() => {
+            go(0);
+            setTitle("");
+            choose(null);
+            setCv(null);
             setJob(null);
             setJd("");
-            setCv(null);
-            choose(null);
-            go(0);
+            consent(false);
             setError("");
           }}
         >
           Start over
         </button>
       </div>
-      <ol className="steps">
+      <ol className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {steps.map((s, i) => (
-          <li key={s} aria-current={i === step ? "step" : undefined}>
+          <li
+            className={i === step ? "accent font-semibold" : "text-sm"}
+            key={s}
+            aria-current={i === step ? "step" : undefined}
+          >
             {i + 1}. {s}
           </li>
         ))}
       </ol>
+      {busy && <p role="status">{busy}…</p>}
       {error && (
-        <p role="alert" className="panel">
+        <p role="alert" className="danger">
           {error}{" "}
-          <button onClick={() => run("Refreshing", () => load())}>
-            Refresh history
-          </button>
+          {file && <button onClick={() => upload(file)}>Retry upload</button>}
         </p>
       )}
-      {busy && (
-        <div role="status" className="panel motion-safe:animate-pulse">
-          {busy}…
-          {busy.startsWith("Uploading") && (
-            <progress
-              className="w-full"
-              value={progress}
-              max="100"
-              aria-label="Upload progress"
-            />
-          )}
-        </div>
-      )}
       {step === 0 && (
-        <section className="panel grid gap-5">
-          <h3>Choose a resume</h3>
+        <section className="panel stack">
           <label
-            className="drop"
+            className="grid gap-3 text-center justify-items-center rounded-2xl border border-dashed p-8 cursor-pointer"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
-              choose(e.dataTransfer.files[0]);
+              upload(e.dataTransfer.files[0]);
             }}
           >
-            <UploadCloud />
-            <strong>{file?.name || "Drop your resume here or browse"}</strong>
+            <UploadCloud className="accent" size={34} />
+            <strong>Drop a resume or choose a file</strong>
             <small>
-              PDF, DOCX, PNG or JPEG · Default limit 5 MB and 8 pages
+              PDF, DOCX, PNG or JPEG. Choosing a file saves its text in your
+              private history. The original file is discarded.
             </small>
             <input
               type="file"
+              className="max-w-full"
               accept=".pdf,.docx,.png,.jpg,.jpeg"
               onChange={(e) => {
-                choose(e.target.files[0]);
+                upload(e.target.files[0]);
                 e.target.value = "";
               }}
             />
           </label>
-          {file && (
-            <button className="danger" onClick={() => choose(null)}>
-              Remove selected file
-            </button>
+          {file && busy && (
+            <progress max="100" value={progress} aria-label="Upload progress" />
           )}
-          <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => agree(e.target.checked)}
-            />
-            I agree to processing and storing extracted text, job descriptions
-            and reports until I delete them. Original files are discarded.
-          </label>
-          <button className="btn" disabled={!file || !consent} onClick={upload}>
-            Upload and extract
-          </button>
-          <p>
-            Or open a saved resume below.{" "}
-            {job && "Selected job: " + (job.title || job.company)}
-          </p>
+          {!!library.resumes.length && (
+            <label>
+              Use a saved resume
+              <select
+                value=""
+                onChange={(e) => open("/resumes/" + e.target.value, "resumes")}
+              >
+                <option disabled value="">
+                  Choose resume
+                </option>
+                {library.resumes.map((r) => (
+                  <option value={r._id} key={r._id}>
+                    {r.filename}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </section>
       )}
-      {step === 1 && (
-        <section className="panel grid gap-4">
-          <h3>{cv.filename}</h3>
-          <p>
-            {cv.metadata.method} · {cv.metadata.pages} page(s){" "}
-            {cv.metadata.confidence != null &&
-              "· Mean OCR confidence " +
-                cv.metadata.confidence +
-                " / 100 (not accuracy)"}
-          </p>
-          <List
-            items={cv.metadata.warnings}
-            empty="Review the extraction before continuing."
-          />
-          <details>
-            <summary>Original extraction</summary>
-            <pre className="whitespace-pre-wrap">{cv.original}</pre>
-          </details>
-          <label>
-            Resume text
-            <textarea
-              rows="11"
-              maxLength={40000}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-          <p>
-            Use headings such as Education, Projects or Experience on their own
-            lines. Changes stay separate from your Master Career Profile.
-          </p>
-          <button
-            className="accent"
-            disabled={!text.trim()}
-            onClick={() => review(false)}
-          >
-            Save corrections and refresh extraction
-          </button>
-          {text === cv.text && (
-            <>
-              <p>
-                Recognized skills · {cv.structured.skills.join(", ") || "None"}
-              </p>
-              {cv.structured.skills.length > 0 && (
-                <details
-                  onToggle={(e) => {
-                    if (e.currentTarget.open && !categories.length)
-                      run("Loading categories", async () =>
-                        setCategories(
-                          Object.values(
-                            (await api.get("/profile", options)).categories,
-                          ).flat(),
-                        ),
-                      );
-                  }}
-                >
-                  <summary>Optional · Add a skill to my career profile</summary>
-                  <form className="grid gap-3 mt-3" onSubmit={importSkill}>
-                    <label>
-                      Skill
-                      <select name="skill" required>
-                        {cv.structured.skills.map((s) => (
-                          <option key={s}>{s}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Skill category
-                      <select name="category" required>
-                        <option value="">Choose a category</option>
-                        {categories.map((c) => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <button className="accent">Review and add skill</button>
-                    {imported && (
-                      <p role="status">
-                        Added {imported}. Removing the resume will keep this
-                        profile entry.
-                      </p>
-                    )}
-                  </form>
-                </details>
-              )}
-              <details open>
-                <summary>Extracted facts and source lines</summary>
-                <div className="max-h-72 overflow-auto">
-                  {cv.structured.facts.map((f, i) => (
-                    <div key={i} className="py-2">
-                      <strong>
-                        {f.field} ·{" "}
-                        {f.certain
-                          ? "Heading or pattern match"
-                          : "Check manually"}
-                      </strong>
-                      <p>{f.source}</p>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            </>
+      {step === 1 && cv && (
+        <section className="panel stack">
+          <div className="row justify-between">
+            <strong>{cv.filename}</strong>
+            <button onClick={() => go(0)}>Replace resume</button>
+          </div>
+          {cv.metadata.ocr && (
+            <small>
+              Scanned text may contain errors. Use a text PDF if matches look
+              wrong.
+            </small>
           )}
-          <button
-            className="btn"
-            disabled={!text.trim() || text !== cv.text}
-            onClick={() => review(true)}
-          >
-            Confirm reviewed resume
-          </button>
-          <button
-            className="danger"
-            onClick={() => remove("/resumes/" + cv._id)}
-          >
-            Delete resume
-          </button>
-        </section>
-      )}
-      {step === 2 && (
-        <section className="panel grid gap-4">
           <label>
             Job description
             <textarea
-              rows="9"
+              rows={10}
               maxLength={16000}
               value={jd}
-              onChange={(e) => setJd(e.target.value)}
-              placeholder={
-                "Company: Example\nJob title: Data Analyst\nRequired: SQL\nPreferred: Tableau\nResponsibilities: Build reports"
-              }
+              placeholder="Paste the complete job posting"
+              onChange={(e) => {
+                setJob(null);
+                setJd(e.target.value);
+              }}
             />
           </label>
-          <p>
-            Edit the text to correct labels or split mandatory and preferred
-            requirements onto separate lines. Each new extraction saves a
-            separate job.
-          </p>
+          <label>
+            Job title (optional)
+            <input
+              placeholder="Untitled job"
+              value={title}
+              onChange={(e) => {
+                setJob(null);
+                setTitle(e.target.value);
+              }}
+              maxLength={90}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={external}
+              onChange={(e) => {
+                setJob(null);
+                consent(e.target.checked);
+              }}
+            />{" "}
+            Send this job posting to Google Gemini for additional job details
+          </label>
+          {!!cv.structured.skills.length && (
+            <details>
+              <summary>Add a skill to my profile</summary>
+              {!skillData ? (
+                <button
+                  className="accent"
+                  onClick={() =>
+                    run("Loading skills", async () =>
+                      setSkills(
+                        (await api.get("/profile", options)).categories,
+                      ),
+                    )
+                  }
+                >
+                  Choose a skill
+                </button>
+              ) : (
+                <form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const { skill, category } = Object.fromEntries(
+                      new FormData(e.currentTarget),
+                    );
+                    if (
+                      confirm(
+                        "Confirm that you have this skill and add " +
+                          skill +
+                          " to your profile?",
+                      )
+                    )
+                      run("Saving skill", async () => {
+                        await api.post(
+                          "/resumes/" + cv._id + "/import-skill",
+                          { skill, category, confirm: true, revision: cv.__v },
+                          options,
+                        );
+                        mark(skill);
+                      });
+                  }}
+                >
+                  <label>
+                    Skill
+                    <select name="skill">
+                      {cv.structured.skills.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Category
+                    <select name="category" required defaultValue="">
+                      <option value="" disabled>
+                        Choose a category
+                      </option>
+                      {Object.values(skillData)
+                        .flat()
+                        .map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                    </select>
+                  </label>
+                  <button>Confirm and add</button>
+                  {added && <p role="status">Added {added}</p>}
+                </form>
+              )}
+            </details>
+          )}
           <button
             className="btn"
             disabled={jd.trim().length < 10}
-            onClick={parse}
+            onClick={analyze}
           >
-            Extract requirements
+            View match report
           </button>
-          {job && jd.trim() === job.text && (
-            <>
-              <h3>
-                {job.title || "Untitled role"} ·{" "}
-                {job.company || "Unspecified company"}
-              </h3>
-              {[
-                "required",
-                "preferred",
-                "unclassified",
-                "tools",
-                "responsibilities",
-              ].map((k) => (
-                <p key={k}>
-                  <strong className="capitalize">{k}</strong> ·{" "}
-                  {job.requirements[k].join(", ") || "None recognized"}
-                </p>
-              ))}
-              {Object.entries(job.requirements.fields).map(([key, lines]) => (
-                <div key={key}>
-                  <strong>{key}</strong>
-                  <List items={lines} />
-                </div>
-              ))}
-              <details>
-                <summary>Skill evidence</summary>
-                {Object.entries(job.requirements.evidence).map(([s, lines]) => (
-                  <p key={s}>
-                    {s} — {lines.join(" / ")}
-                  </p>
-                ))}
-              </details>
-              <button className="btn" onClick={() => go(3)}>
-                Confirm requirements
-              </button>
-            </>
-          )}
-          <button onClick={() => go(1)}>Back to resume</button>
         </section>
       )}
-      {step === 3 && (
-        <section className="panel grid gap-4">
-          <h3>
-            {cv.filename} → {job.title || "Reviewed job"}
-          </h3>
-          <p>
-            Check your match and save the result in your private history. This
-            estimate does not predict a hiring decision.
-          </p>
-          <button className="btn" onClick={analyze}>
-            Run analysis
-          </button>
-          <button onClick={() => go(2)}>Back to requirements</button>
-        </section>
-      )}
-      {step === 4 && (
+      {step === 2 && job && (
         <ScoreReport
+          key={report._id}
+          job={job}
           report={report}
           retry={retry}
           remove={() => remove("/ats/reports/" + report._id)}
@@ -507,13 +414,18 @@ export default function Analyzer() {
                     onClick={() => open(path, k)}
                   >
                     {item.saved ? "★ " : ""}
-                    {item.filename ||
-                      item.title ||
-                      item.company ||
-                      "Untitled job"}{" "}
-                    {item.score != null && "· " + item.score + "/100"}
+                    {[
+                      item.title,
+                      item.company,
+                      item.filename ||
+                        library.resumes.find((x) => x._id === item.resumeId)
+                          ?.filename,
+                      item.score != null ? Math.round(item.score) + "/100" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" / ") || "Untitled job"}
                   </button>
-                  <small>{new Date(item.createdAt).toLocaleString()}</small>
+                  <small>{new Date(item.createdAt).toLocaleDateString()}</small>
                   <button
                     className="danger ml-auto"
                     onClick={() => remove(path)}

@@ -132,15 +132,30 @@ try {
     await click("Add Projects");
     await check(page);
     await fill("Project name", "Campus project");
+    const tags = page.getByRole("combobox", { name: "Technologies" });
+    await tags.fill("pyth");
+    await tags.press("ArrowDown");
+    await tags.press("Enter");
+    await tags.fill("python");
+    await tags.press("Enter");
+    assert.equal(
+      await page.getByRole("button", { name: "Remove Python" }).count(),
+      1,
+    );
+    await tags.fill("CustomTool");
+    await page.getByText(/Add custom/).click();
+    await page.getByRole("button", { name: "Remove CustomTool" }).click();
     await page.getByRole("checkbox").check();
     await click("Save entry");
     await page.getByText("Campus project").waitFor();
     await check(page);
     await click("Edit");
+    await page.getByRole("button", { name: "Remove Python" }).waitFor();
     await fill("Description", "Updated");
     assert.equal(await page.getByRole("checkbox").isChecked(), false);
+    await page.getByRole("checkbox").check();
     await click("Save entry");
-    await page.getByText(/Draft .*Manual/).waitFor();
+    await page.getByText("Campus project").waitFor();
     await page.getByLabel("Account menu").click();
     await click("Log out");
     await page.waitForURL("**/login");
@@ -155,29 +170,20 @@ try {
       mimeType: "application/pdf",
       buffer,
     });
-    await page.getByRole("checkbox").check();
-    await click("Upload and extract");
-    await page.getByLabel("Resume text").waitFor();
     page.on("dialog", (dialog) => dialog.accept());
-    await page.getByText(/Optional .*Add a skill/).click();
-    await page
-      .getByLabel("Skill category")
-      .selectOption("Programming languages");
-    await click("Review and add skill");
-    await page.getByText(/Added Python/).waitFor();
-    await check(page);
-    await click("Confirm reviewed resume");
+    await page.getByLabel("Job description", { exact: true }).waitFor();
+    assert.equal(await page.getByLabel("Resume text").count(), 0);
     await page
       .getByLabel("Job description")
       .fill(
         "Company: Example\nJob title: Data Analyst\nRequired: Python, SQL\nPreferred: Tableau\nGraduation year: 2026\nResponsibilities: Built reports with Python",
       );
-    await click("Extract requirements");
-    await click("Confirm requirements");
-    await click("Run analysis");
-    await page
-      .getByText("ResumeIQ Estimated ATS Compatibility Score")
-      .waitFor();
+    await click("View match report");
+    await page.getByText("ResumeIQ estimate", { exact: true }).waitFor();
+    await page.getByRole("button", { name: /Not demonstrated/ }).click();
+    await page.getByText("Tableau", { exact: true }).first().waitFor();
+    assert.equal(await page.getByText(/cosine|algorithm version/i).count(), 0);
+    await page.getByRole("button", { name: /^All \(/ }).click();
     await page.getByText("Eligibility · Does not meet requirement").waitFor();
     await capture(page, "analysis");
     await check(page);
@@ -212,6 +218,31 @@ try {
       (await (await page.request.get(api + "/resumes/" + row.resumeId)).json())
         .data.original;
     const source = await original();
+    const doc = (
+      await (await page.request.get(api + "/resumes/" + row.resumeId)).json()
+    ).data;
+    assert.equal(doc.confirmed, false);
+    const repeat = await page.request.post(api + "/resumes/upload", {
+      headers: { ...headers, "X-Store-Text": "yes" },
+      multipart: {
+        file: { name: "example.pdf", mimeType: "application/pdf", buffer },
+      },
+    });
+    assert.equal((await repeat.json()).data._id, row.resumeId);
+    const job = (
+      await (await page.request.get(api + "/jobs/" + row.jobId)).json()
+    ).data;
+    assert.equal(
+      (
+        await (
+          await page.request.post(api + "/jobs/analyze", {
+            headers,
+            data: { text: job.text },
+          })
+        ).json()
+      ).data._id,
+      row.jobId,
+    );
     for (const path of [
       "/ats/reports/" + row._id,
       "/resumes/" + row.resumeId,
@@ -269,19 +300,21 @@ try {
       studio.getByRole("button", { name, exact: true }).click();
     await studio.goto(origin + "/dashboard/tailor?report=" + row._id);
     await press("Generate suggestions");
-    await press("Reject");
+    await press("Skip");
     await press("Reset");
-    await studio.getByText("Edit wording").click();
+    await studio.getByText("Edit", { exact: true }).click();
     await studio
       .getByLabel("Edited suggestion")
       .fill("Python and invented 500% sales");
-    await press("Validate and save edit");
+    await press("Save edit");
     await studio.getByText(/Manual verification required/).waitFor();
     await press("Reset");
     await press("Accept");
     await capture(studio, "tailor");
     await studio.getByText("approved", { exact: true }).waitFor();
-    await studio.getByLabel(/Also retain/).check();
+
+    if (width === 375)
+      await studio.getByLabel("How to apply").selectOption("0");
     await press("Create version and rescore");
     await studio.getByText("Preview and download").click();
     await check(studio);
@@ -297,6 +330,15 @@ try {
     const version = versions.find((v) => v.after);
     assert.equal(version.before.algorithm, version.after.algorithm);
     assert.equal(version.approved.length, 1);
+    assert.equal(
+      version.blocks.some((b) =>
+        b.entries.includes("Built reports with Python"),
+      ),
+      width !== 375,
+    );
+    assert.ok(
+      version.blocks.some((b) => b.entries.includes("Graduation year: 2025")),
+    );
     assert.equal(await original(), source);
     assert(!JSON.stringify(version.blocks).includes("500%"));
     assert.equal(

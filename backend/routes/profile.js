@@ -46,7 +46,15 @@ profile.put("/", async (req, res) => {
   p.facts = body.facts.map(({ id, section, fields, confirmed }) => {
     const prev = old.get(id);
     if (prev && prev.section !== section) fail(400, "Cannot change fact type.");
-    const unchanged = prev && isDeepStrictEqual(fields, prev.fields);
+    const normalized =
+      prev &&
+      input.safeParse({
+        revision: null,
+        facts: [{ id, section, fields: prev.fields, confirmed: false }],
+      });
+    const unchanged =
+      normalized?.success &&
+      isDeepStrictEqual(fields, normalized.data.facts[0].fields);
     return {
       id,
       section,

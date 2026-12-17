@@ -92,7 +92,7 @@ export default function Tracker({
                 {items.map((item) => (
                   <option key={item._id} value={item._id}>
                     {item.company} · {item.title} ·{" "}
-                    {new Date(item.createdAt).toLocaleString()}
+                    {new Date(item.createdAt).toLocaleDateString()}
                   </option>
                 ))}
               </select>

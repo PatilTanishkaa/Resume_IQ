@@ -64,9 +64,10 @@ def analyze(text: str, jd: str, metadata: dict) -> dict:
     matches = {}
     for group in ["required", "preferred", "unclassified"]:
         wanted = set(target[group])
+        met = {label for label in wanted if have.intersection(label.split(" or "))}
         matches[group] = {
-            "matched": sorted(wanted & have),
-            "missing": sorted(wanted - have),
+            "matched": sorted(met),
+            "missing": sorted(wanted - met),
         }
     evidence = {}
     for line in text.splitlines():
@@ -80,7 +81,7 @@ def analyze(text: str, jd: str, metadata: dict) -> dict:
     duties = unique(target["responsibilities"])[:12]
     queries = [("work", d) for d in duties or target["required"][:12]]
     queries.extend(("skill", s) for s in target["required"][:20])
-    if target["title"] and sections.get("Summary"):
+    if target["title"] != "Untitled job" and sections.get("Summary"):
         queries.append(("summary", target["title"]))
     passages = [
         (s, v)
@@ -117,6 +118,12 @@ def analyze(text: str, jd: str, metadata: dict) -> dict:
         "role",
         "location",
     }
+    for label in target["required"] + target["preferred"]:
+        options = label.split(" or ")
+        if len(options) > 1:
+            for option in options:
+                keywords.difference_update(tokens(option))
+            keywords.update(tokens(next((x for x in options if x in have), options[0])))
     words = tokens(text)
     coverage = sorted(keywords.intersection(words))
     absent = sorted(keywords.difference(words))

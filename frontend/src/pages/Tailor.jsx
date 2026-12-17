@@ -10,25 +10,13 @@ function Change({ row, decide }) {
       </div>
       <div className="grid md:grid-cols-2 gap-4">
         <div>
-          <strong>
-            Current section · words absent from proposal are struck through
-          </strong>
+          <strong>Current section</strong>
           <p className="whitespace-pre-line">
-            {row.original
-              ? row.original
-                  .split(/(\s+)/)
-                  .map((word, i) =>
-                    row.proposed.split(/\s+/).includes(word) || !word.trim() ? (
-                      word
-                    ) : (
-                      <del key={i}>{word}</del>
-                    ),
-                  )
-              : "No section detected"}
+            {row.original || "No entry yet"}
           </p>
         </div>
         <div>
-          <strong>Proposed entry</strong>
+          <strong>Suggested addition</strong>
           <p>
             {row.proposed
               .split(/(\s+)/)
@@ -43,18 +31,8 @@ function Change({ row, decide }) {
         </div>
       </div>
       <p>
-        {row.reason} Job evidence ·{" "}
-        {row.requirements.join(", ") || "Target role"}
+        {row.reason} {row.requirements.join(", ")}
       </p>
-      <details>
-        <summary>Confirmed evidence · {row.source}</summary>
-        <small>{row.factId}</small>
-        {Object.entries(row.evidence).map(([k, v]) => (
-          <p key={k}>
-            {k} · {v}
-          </p>
-        ))}
-      </details>
       {!row.valid && (
         <p role="alert">
           Manual verification required. Update and confirm this fact in your
@@ -62,11 +40,11 @@ function Change({ row, decide }) {
         </p>
       )}
       <details>
-        <summary>Edit wording</summary>
+        <summary>Edit</summary>
         <p>Only these supported variants can be approved.</p>
         {row.options.map((s, i) => (
           <button key={i} className="accent p-2" onClick={() => set(s)}>
-            {i ? "Labeled" : "Compact"}
+            {"Option " + (i + 1)}
           </button>
         ))}
         <textarea
@@ -74,9 +52,7 @@ function Change({ row, decide }) {
           value={edit}
           onChange={(e) => set(e.target.value)}
         />
-        <button onClick={() => decide("edit", edit)}>
-          Validate and save edit
-        </button>
+        <button onClick={() => decide("edit", edit)}>Save edit</button>
       </details>
       <div className="row">
         <button
@@ -86,7 +62,7 @@ function Change({ row, decide }) {
         >
           Accept
         </button>
-        <button onClick={() => decide("reject")}>Reject</button>
+        <button onClick={() => decide("reject")}>Skip</button>
         <button onClick={() => decide("reset")}>Reset</button>
       </div>
     </article>
@@ -97,22 +73,14 @@ export function Difference({ version: v }) {
   if (!a) return null;
   return (
     <div className="panel stack">
-      <h3>ResumeIQ Estimated ATS Compatibility Score</h3>
+      <h3>ResumeIQ estimate</h3>
       <strong className="text-2xl accent">
-        {b.score} → {a.score} / 100
+        {Math.round(b.score)} → {Math.round(a.score)} / 100
       </strong>
       <p>
-        Same model and source layout assumptions. Hiring systems vary.
-        Shortlisting is not guaranteed.
+        Employers use different criteria. This estimate cannot guarantee
+        selection.
       </p>
-      {a.components.map((c, i) => (
-        <div className="row justify-between" key={c.name}>
-          <span>{c.name}</span>
-          <strong>
-            {b.components[i].raw ?? "N/A"} → {c.raw ?? "N/A"}
-          </strong>
-        </div>
-      ))}
       <p>
         New required matches ·{" "}
         {a.skills.required.matched
@@ -142,14 +110,15 @@ export default function Tailor({ reports, client, profile, run }) {
     [batch, set] = useState(),
     [external, consent] = useState(false),
     [section, target] = useState(""),
-    [retain, keep] = useState(false),
     [result, show] = useState();
+  const [replacements, replace] = useState({});
   const report = reports.find((r) => r._id === id);
   useEffect(() => {
     set(null);
     show(null);
     consent(false);
-    keep(false);
+    replace({});
+
     if (id) run(async () => set(await client.get("/tailor/suggestions/" + id)));
   }, [id]);
   const approved = batch?.rows.filter((s) => s.status === "approved") || [];
@@ -168,8 +137,8 @@ export default function Tailor({ reports, client, profile, run }) {
           <select value={id} onChange={(e) => select(e.target.value)}>
             {reports.map((r) => (
               <option key={r._id} value={r._id}>
-                {r.company} · {r.title} · {r.score}/100 ·{" "}
-                {new Date(r.createdAt).toLocaleString()}
+                {r.company} · {r.title} · {Math.round(r.score)}/100 ·{" "}
+                {new Date(r.createdAt).toLocaleDateString()}
               </option>
             ))}
           </select>
@@ -229,7 +198,9 @@ export default function Tailor({ reports, client, profile, run }) {
         <>
           <h3>02 · Review changes</h3>
           <p>
-            {batch.source} · {batch.mode} · {batch.warning}
+            {batch.warning
+              ? "Advanced selection unavailable. Showing local profile matches."
+              : "Suggestions from your confirmed profile."}
           </p>
           {batch.rows.map((row) => (
             <Change
@@ -237,6 +208,7 @@ export default function Tailor({ reports, client, profile, run }) {
               row={row}
               decide={(action, text) =>
                 run(async () => {
+                  replace({ ...replacements, [row.id]: "" });
                   set(
                     await client.patch("/tailor/suggestions/" + batch._id, {
                       suggestionId: row.id,
@@ -257,22 +229,32 @@ export default function Tailor({ reports, client, profile, run }) {
               first.
             </p>
             {approved.map((r) => (
-              <p key={r.id}>
+              <div key={r.id}>
                 {r.section} — {r.proposed}
-              </p>
+                {r.original && (
+                  <label>
+                    How to apply
+                    <select
+                      value={replacements[r.id] ?? ""}
+                      onChange={(e) => {
+                        replace({ ...replacements, [r.id]: e.target.value });
+                        show(null);
+                      }}
+                    >
+                      <option value="">Add and keep existing entries</option>
+                      {r.original.split("\n").map((line, i) => (
+                        <option key={i} value={i}>
+                          Replace: {line}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
             ))}
-            <label>
-              <input
-                type="checkbox"
-                checked={retain}
-                onChange={(e) => keep(e.target.checked)}
-              />{" "}
-              Also retain my reviewed source entries. Check for overlapping
-              information in the builder.
-            </label>
             <p>
-              Unchecked creates a resume from approved entries only. Your source
-              remains unchanged.
+              All other entries stay in the new version. You can rearrange them
+              in the builder.
             </p>
             <button
               className="btn"
@@ -283,7 +265,12 @@ export default function Tailor({ reports, client, profile, run }) {
                     await client.post("/tailor/apply", {
                       analysisId: id,
                       approved: approved.map((r) => r.id),
-                      retain,
+                      retain: true,
+                      replacements: Object.fromEntries(
+                        approved
+                          .filter((r) => replacements[r.id])
+                          .map((r) => [r.id, Number(replacements[r.id])]),
+                      ),
                       title: (report?.title || "Tailored resume").slice(0, 180),
                     }),
                   ),

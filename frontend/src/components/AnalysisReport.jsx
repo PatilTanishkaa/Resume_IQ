@@ -1,166 +1,200 @@
-import { Bookmark, RefreshCw, Trash2 } from "lucide-react";
-export function List({ items, empty = "None identified" }) {
-  return items?.length ? (
-    <ul className="list-disc pl-5 space-y-1">
-      {items.map((v, i) => (
-        <li key={i}>{v}</li>
-      ))}
-    </ul>
-  ) : (
-    <p>{empty}</p>
+import { useState } from "react";
+import { Link } from "react-router-dom";
+export function ScoreReport({ report: r, job, save, remove, retry }) {
+  const [filter, set] = useState("All");
+  const rows = [];
+  const add = (label, status, kind, detail) => {
+    if (
+      label &&
+      !rows.some((x) => x.label.toLowerCase() === label.toLowerCase())
+    )
+      rows.push({ label, status, kind, detail });
+  };
+  for (const group of ["required", "preferred"]) {
+    const skills = r.skills[group];
+    for (const label of [...skills.matched, ...skills.missing]) {
+      const hit = label.split(" or ").find((x) => r.evidence[x]);
+      const passage = r.passages.find(
+        (p) => p.kind === "skill" && p.requirement === label && p.matched,
+      );
+      add(
+        label,
+        skills.matched.includes(label)
+          ? "Matched"
+          : passage
+            ? "Partial"
+            : "Not demonstrated",
+        group === "required" ? "Required" : "Preferred",
+        hit
+          ? "Found " + hit
+          : passage
+            ? "Related experience, but the skill is not explicit."
+            : "",
+      );
+    }
+  }
+  for (const duty of job.requirements.responsibilities) {
+    const p = r.passages.find(
+      (x) => x.kind === "work" && x.requirement === duty,
+    );
+    add(
+      duty,
+      p?.matched
+        ? "Matched"
+        : p?.passage && p.similarity > 0 && p.similarity >= r.threshold * 0.7
+          ? "Partial"
+          : "Not demonstrated",
+      "Responsibility",
+      p?.matched ? "Related work in " + p.section : "",
+    );
+  }
+  for (const c of r.eligibility)
+    add(
+      c.requirement,
+      c.status === "Meets requirement" ? "Matched" : "Not demonstrated",
+      "Eligibility",
+      c.status,
+    );
+  const filters = ["All", "Matched", "Partial", "Not demonstrated"];
+  const fields = job.requirements.fields;
+  const extra = ["mandatory", "preferred", "education", "experience"].flatMap(
+    (key) =>
+      (fields[key] || [])
+        .filter((line) => !rows.some((x) => x.label === line))
+        .map((line) => ({ key, line })),
   );
-}
-export function ScoreReport({ report: r, save, remove, retry }) {
-  const result = r.eligibility.some(
-    (e) => e.status === "Does not meet requirement",
-  )
-    ? "Does not meet requirement"
-    : !r.eligibility.length ||
-        r.eligibility.some((e) => e.status === "Insufficient information")
-      ? "Insufficient information"
-      : "Meets requirement";
+  const missing = [...r.skills.required.missing, ...r.skills.preferred.missing];
   return (
     <div className="grid gap-5">
-      <section className="panel highlight grid gap-4">
-        <span className="eyebrow">
-          {r.title || "Target role"} · {r.company || "Company unspecified"}
-        </span>
-        <div className="flex flex-wrap items-center gap-5">
-          <strong className="text-4xl accent">{r.score} / 100</strong>
-          <h2 className="text-xl">
-            ResumeIQ Estimated ATS Compatibility Score
-          </h2>
+      <section className="panel stack">
+        <div className="row justify-between">
+          <div>
+            <p>{r.company}</p>
+            <h2>{r.title || "Untitled job"}</h2>
+            <p>
+              {[
+                fields.location?.[0],
+                fields.arrangement?.[0],
+                fields.employment?.[0],
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <div className="text-right">
+            <strong className="accent text-4xl">{Math.round(r.score)}%</strong>
+            <p>ResumeIQ estimate</p>
+          </div>
         </div>
-        <p>
-          Hiring systems use different methods. This estimate does not guarantee
-          shortlisting.
-        </p>
-        <strong>{r.mode}</strong>
-        {r.mode === "Lexical fallback" && (
-          <p>
-            Embeddings unavailable. Matching uses shared words and phrases.
-            Semantic weight has been redistributed.
-          </p>
+        <progress
+          value={r.score}
+          max="100"
+          aria-label="Estimated compatibility"
+        />
+        <small>
+          This estimate is not an employer ATS score or a guarantee of
+          selection.
+        </small>
+        {extra.length > 0 && (
+          <details>
+            <summary>Additional job details</summary>
+            {extra.map(({ key, line }) => (
+              <p key={key + line}>
+                <strong className="capitalize">{key}</strong> {line}
+              </p>
+            ))}
+          </details>
         )}
-        <small>
-          {new Date(r.createdAt).toLocaleString()} · Algorithm {r.algorithm} ·{" "}
-          {r.model}
-        </small>
-        <div className="flex flex-wrap gap-4">
-          <button className="btn" onClick={save}>
-            <Bookmark />
-            {r.saved ? "Unsave report" : "Save report"}
-          </button>
-          <button onClick={retry} className="flex items-center gap-2">
-            <RefreshCw />
-            Reanalyze
-          </button>
-          <button className="danger flex items-center gap-2" onClick={remove}>
-            <Trash2 />
-            Delete report
-          </button>
-        </div>
-        <small>
-          History is automatic. Save marks this report as a favorite.
-        </small>
-        <a className="btn" href={"/dashboard/tailor?report=" + r._id}>
-          Tailor this resume
-        </a>
-      </section>
-      <section className="panel">
-        <h3>Eligibility · {result}</h3>
-        <p>
-          Separate from the score. Confirm these estimates with the employer.
-        </p>
-        {!r.eligibility.length && (
-          <p>No explicit eligibility rules recognized.</p>
+        {fields.fallback && (
+          <p>Advanced job details were unavailable. We used local matching.</p>
         )}
         {r.eligibility.map((e, i) => (
-          <div className="entry" key={i}>
-            <strong>
-              {e.criterion} · {e.status}
+          <div key={i}>
+            <strong className={e.status.startsWith("Does") ? "danger" : ""}>
+              Eligibility · {e.status}
             </strong>
-            <p>Job — {e.requirement}</p>
-            <p>Resume — {e.evidence.join(" / ") || "No clear evidence"}</p>
+            <p>{e.requirement}</p>
           </div>
         ))}
+        <div className="row">
+          <Link className="btn" to={"/dashboard/tailor?report=" + r._id}>
+            Tailor my resume
+          </Link>
+          <button onClick={save}>
+            {r.saved ? "Unsave report" : "Save report"}
+          </button>
+          <button onClick={retry}>Edit job</button>
+        </div>
       </section>
       <section className="panel">
-        <h3>Recommended next steps</h3>
-        <ol className="list-decimal pl-5 mt-3 space-y-2">
-          {r.recommendations.map((s, i) => (
-            <li key={i}>{s}</li>
+        <h3>Requirement match</h3>
+        <div className="row my-4">
+          {filters.map((f) => (
+            <button
+              key={f}
+              aria-pressed={filter === f}
+              className={filter === f ? "pill accent" : "p-2"}
+              onClick={() => set(f)}
+            >
+              {f} ({rows.filter((x) => f === "All" || x.status === f).length})
+            </button>
           ))}
-        </ol>
+        </div>
+        {!rows.length && (
+          <p>No clear requirements found. Add more job details to compare.</p>
+        )}
+        {rows
+          .filter((x) => filter === "All" || x.status === filter)
+          .map((x) => (
+            <div key={x.label} className="match-row row justify-between">
+              <div className="flex-1 min-w-0">
+                <small>{x.kind}</small>
+                <h4>{x.label}</h4>
+                {x.detail && <p>{x.detail}</p>}
+              </div>
+              <strong className="accent">{x.status}</strong>
+            </div>
+          ))}
       </section>
-      <section className="panel">
-        <h3>Score breakdown</h3>
-        {r.components.map((c) => (
-          <details className="py-3" key={c.name}>
-            <summary>
-              {c.name} · {c.applicable ? c.raw + "%" : "Not applicable"} ·{" "}
-              {c.contribution.toFixed(2)} points
-              {c.applicable && (
-                <progress
-                  aria-label={c.name}
-                  className="block w-full mt-2"
-                  max="100"
-                  value={c.raw}
-                />
-              )}
-            </summary>
-            <p>
-              {c.explanation} Starting weight {c.weight}% · Effective weight{" "}
-              {c.effective}%
-            </p>
-            <strong>Evidence</strong>
-            <List items={c.evidence} />
-            <strong>Missing or unclear</strong>
-            <List items={c.missing} />
-          </details>
-        ))}
-      </section>
-      <section className="panel">
-        <h3>Skills and evidence</h3>
-        {Object.entries(r.skills).map(([kind, group]) => (
-          <div key={kind} className="mt-4">
-            <strong className="capitalize">{kind}</strong>
-            <p>Matched · {group.matched.join(", ") || "None"}</p>
-            <p>Missing · {group.missing.join(", ") || "None"}</p>
-          </div>
-        ))}
-        {Object.entries(r.evidence).map(([skill, line]) => (
-          <details key={skill}>
-            <summary>{skill}</summary>
-            {line}
-          </details>
-        ))}
-      </section>
-      <section className="panel">
-        <h3>Closest resume passages</h3>
-        <p>
-          Cosine threshold {r.threshold}. A close passage alone cannot establish
-          a qualification.
-        </p>
-        {!r.passages.length && <p>No comparable passages found.</p>}
-        {r.passages.map((p, i) => (
-          <details key={i} className="mt-3">
-            <summary>
-              {p.requirement} · {p.matched ? "Related" : "Below threshold"} (
-              {p.similarity})
-            </summary>
-            <p>
-              {p.section} — {p.passage}
-            </p>
-          </details>
-        ))}
-      </section>
-      <section className="panel">
-        <h3>Formatting and extraction</h3>
-        <List
-          items={[...new Set([...r.formatting, ...r.warnings])]}
-          empty="No measured concerns. Visual layout may still need review."
-        />
+      <div className="grid md:grid-cols-2 gap-4">
+        <section className="panel stack">
+          <h3>Resume strengths</h3>
+          {rows
+            .filter((x) => x.status === "Matched")
+            .slice(0, 5)
+            .map((x) => (
+              <p key={x.label}>{x.label}</p>
+            ))}
+          {!rows.some((x) => x.status === "Matched") && (
+            <p>Add specific examples of your work.</p>
+          )}
+        </section>
+        <section className="panel stack">
+          <h3>Missing keywords</h3>
+          <p>
+            {missing.join(" · ") ||
+              "No missing required or preferred skills identified."}
+          </p>
+        </section>
+      </div>
+      {!!r.formatting.length && (
+        <section className="panel stack">
+          <h3>Formatting</h3>
+          {r.formatting.map((x) => (
+            <p key={x}>{x}</p>
+          ))}
+        </section>
+      )}
+      <section className="panel stack">
+        <h3>Next steps</h3>
+        {r.recommendations
+          .filter((x) => !x.startsWith("Formatting"))
+          .map((x) => (
+            <p key={x}>{x}</p>
+          ))}
+        <button className="danger self-start" onClick={remove}>
+          Delete report
+        </button>
       </section>
     </div>
   );

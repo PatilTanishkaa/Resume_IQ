@@ -14,27 +14,48 @@ export function owned(name, collection, fields, indexes = []) {
   for (const args of indexes) schema.index(...args);
   return model(name, schema);
 }
-const identityIndex=[[{userId:1,identity:1},{unique:true,partialFilterExpression:{identity:{$type:"string"}}}]]
-export const Resume = owned("Resume", "resume_documents", {
-  identity:String,filename: String,
-  fileType: String,
-  original: String,
-  text: String,
-  structured: Object,
-  metadata: Object,
-  confirmed: { type: Boolean, default: false },
-},identityIndex);
-export const Job = owned("Job", "job_descriptions", {
-  text: String,
-  company: String,
-  title: String,
-  identity:String, requirements: Object,
-},identityIndex);
+const identityIndex = [
+  [
+    { userId: 1, identity: 1 },
+    {
+      unique: true,
+      partialFilterExpression: { identity: { $type: "string" } },
+    },
+  ],
+];
+export const Resume = owned(
+  "Resume",
+  "resume_documents",
+  {
+    identity: String,
+    filename: String,
+    fileType: String,
+    original: String,
+    text: String,
+    structured: Object,
+    metadata: Object,
+    confirmed: { type: Boolean, default: false },
+  },
+  identityIndex,
+);
+export const Job = owned(
+  "Job",
+  "job_descriptions",
+  {
+    text: String,
+    company: String,
+    title: String,
+    identity: String,
+    requirements: Object,
+  },
+  identityIndex,
+);
 export const Report = owned(
   "Report",
   "analysis_reports",
   {
-    filename:String,resumeId: ref("Resume"),
+    filename: String,
+    resumeId: ref("Resume"),
     jobId: ref("Job"),
     title: String,
     company: String,

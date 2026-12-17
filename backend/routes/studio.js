@@ -65,7 +65,7 @@ async function read(req, model, value = req.params.id) {
 }
 export async function reserve(req, kind) {
   const key = {
-    userId:req.user.id,
+    userId: req.user.id,
     kind,
     day: new Date().toISOString().slice(0, 10),
   };
@@ -89,7 +89,12 @@ async function facts(req) {
       id: f.id,
       userId: req.user.id,
       section: f.section,
-      fields: Object.fromEntries(Object.entries(f.fields).map(([k,v])=>[k,Array.isArray(v)?v.join(", "):v])),
+      fields: Object.fromEntries(
+        Object.entries(f.fields).map(([k, v]) => [
+          k,
+          Array.isArray(v) ? v.join(", ") : v,
+        ]),
+      ),
       source: f.source,
       confirmed: true,
     }));
@@ -253,13 +258,17 @@ const flatten = (blocks) =>
     .join("\n");
 const versionBody = z.strictObject({ title, ...layout });
 studio.post("/tailor/apply", async (req, res) => {
-  const { analysisId, approved, retain, ...settings } = versionBody
-    .extend({
-      analysisId: id,
-      retain: bool.default(true),
-      approved: z.array(z.uuid()).min(1).max(12),
-    })
-    .parse(req.body);
+  const { analysisId, approved, retain, replacements, ...settings } =
+    versionBody
+      .extend({
+        analysisId: id,
+        retain: bool.default(true),
+        replacements: z
+          .record(z.uuid(), z.number().int().nonnegative())
+          .default({}),
+        approved: z.array(z.uuid()).min(1).max(12),
+      })
+      .parse(req.body);
   const { job, cv, stamp } = await context(req, analysisId);
   const batch = await Batch.findOne({ ...req.scope, analysisId });
   if (batch?.revision !== stamp)
@@ -279,12 +288,29 @@ studio.post("/tailor/apply", async (req, res) => {
     section: s.section,
     text: s.proposed,
   }));
+  const replaced = new Set();
+  for (const [key, index] of Object.entries(replacements)) {
+    const row = selected.find((s) => s.id === key);
+    if (!retain || !row) fail(409, "Review your replacement choices.");
+    const name = heading(row.section) || "Other";
+    const lines = cv.structured.sections[name];
+    const reference = JSON.stringify([name, index]);
+    if (
+      !lines?.[index] ||
+      lines.join("\n") !== row.original ||
+      replaced.has(reference)
+    )
+      fail(409, "Select a different source entry for each change.");
+    replaced.add(reference);
+  }
   const retained = retain
     ? Object.entries(cv.structured.sections).flatMap(([section, lines]) =>
-        lines.map((text) => ({
-          section: section === "Other" ? "Personal information" : section,
-          text,
-        })),
+        lines
+          .filter((_, i) => !replaced.has(JSON.stringify([section, i])))
+          .map((text) => ({
+            section: section === "Other" ? "Personal information" : section,
+            text,
+          })),
       )
     : [];
   const blocks = group([...additions, ...retained]);
@@ -321,7 +347,10 @@ studio.post("/tailor/apply", async (req, res) => {
       ...base,
       parentId: original.id,
       blocks,
-      approved: selected,
+      approved: selected.map((row) => ({
+        ...row,
+        replacedIndex: replacements[row.id],
+      })),
       before,
       after,
     }),

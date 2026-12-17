@@ -100,7 +100,7 @@ export default function Research({ companies, jobs, client, run, refresh }) {
             <span className="eyebrow">{r.notice}</span>
             <h2>{r.company}</h2>
             <h3>{r.title || "Role unspecified"}</h3>
-            <small>Retrieved {new Date(r.createdAt).toLocaleString()}</small>
+            <small>Retrieved {new Date(r.createdAt).toLocaleDateString()}</small>
             <div className="row">
               <button
                 className="btn"
@@ -195,7 +195,7 @@ export default function Research({ companies, jobs, client, run, refresh }) {
         {companies.map((c) => (
           <button key={c._id} onClick={() => show(c)}>
             {c.saved ? "★ " : ""}
-            {c.company} · {c.title} · {new Date(c.createdAt).toLocaleString()}
+            {c.company} · {c.title} · {new Date(c.createdAt).toLocaleDateString()}
           </button>
         ))}
       </section>

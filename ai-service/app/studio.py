@@ -88,8 +88,17 @@ def retrieve(data: Context):
     for text in chunks:
         found = set(skills(text))
         ranks.append(
-            3 * len(found.intersection(req["required"]))
-            + len(found.intersection(req["preferred"]))
+            3
+            * len(
+                found.intersection(
+                    x for item in req["required"] for x in item.split(" or ")
+                )
+            )
+            + len(
+                found.intersection(
+                    x for item in req["preferred"] for x in item.split(" or ")
+                )
+            )
             + len(overlap.intersection(tokens(text))) / max(1, len(overlap))
         )
     mode = "Lexical"

@@ -1,6 +1,10 @@
 # ResumeIQ Estimated ATS Compatibility Score
 
-## Release evaluation
+## Version 2.1.0
+
+Explicit alternatives such as React, Angular or Vue.js count once. One recognized option satisfies the group. Keyword coverage uses one representative option. Lexical and semantic relevance can still differ between options. Duty comparison removes heading prefixes and near duplicates using normalized token overlap. The report labels related work as partial when similarity is at least 70% of the active match threshold but below it. This presentation heuristic does not add points. Mandatory skills still require explicit mentions. Optional external detail extraction cannot change deterministic scoring.
+
+## Earlier release evaluation
 
 Observed 2.0.0 digest 69c523352197 and all-MiniLM-L6-v2/dc0faf588fd23522 locally. See [evaluation](TEST_REPORT.md). For future calibration label passage pairs, split by candidate and role to avoid leakage, freeze weights and thresholds, then report held-out errors by role, scan type and language. Compare versions in the same mode.
 

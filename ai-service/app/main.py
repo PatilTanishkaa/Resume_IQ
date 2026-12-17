@@ -201,12 +201,19 @@ def review(data: Input) -> dict:
     return resume(data.text)
 
 
+class JobInput(Input):
+    external: bool = False
+
+
 @app.post("/internal/jobs/parse")
-def parse_job(data: Input) -> Job:
+def parse_job(data: JobInput) -> Job:
     check_text(data.text)
     if not 10 <= len(data.text) <= 16000:
         raise HTTPException(422)
-    return Job(**job(data.text))
+    from .job_details import enrich
+
+    result = job(data.text)
+    return Job(**(enrich(data.text, result) if data.external else result))
 
 
 @app.get("/internal/version")

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "threshold": 0.42,
   "lexicalThreshold": 0.18,
   "weights": {

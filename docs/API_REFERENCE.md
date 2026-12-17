@@ -33,7 +33,7 @@ All paths below start with /api. Use the same cookie and CSRF headers as the Pha
 | POST /tailor/suggestions | analysisId, optional section, external and replace booleans. Returns a batch with rows, mode and provider warning |
 | GET /tailor/suggestions/:analysisId | Current user review or null |
 | PATCH /tailor/suggestions/:batchId | suggestionId, action accept/reject/reset/edit and text for edits |
-| POST /tailor/apply | analysisId, title, ordered approved UUIDs and optional retain boolean. Creates a source and a child with comparison |
+| POST /tailor/apply | analysisId, title, ordered approved UUIDs and optional retain boolean. Defaults to retaining source entries. Optional replacements maps approved IDs to zero-based source line indexes. Creates a source and a child with comparison |
 | POST /resumes/versions | title, blocks of heading and entries, draft boolean, optional parentId, jobId, template, size and margin |
 | GET /resumes/versions and GET /resumes/versions/:id | History and individual snapshot |
 | PATCH or DELETE /resumes/versions/:id | Rename via title, or remove |
@@ -58,10 +58,10 @@ See ARCHITECTURE.md for sessions and profile methods. All Express paths below be
 | PATCH | /resumes/:id | text, confirmed boolean and revision equal to current __v. Rebuilds facts. Original extracted text stays immutable |
 | POST | /resumes/:id/import-skill | skill from extraction, category from profile definitions, confirm true and revision. Adds one confirmed skill after explicit approval |
 | DELETE | /resumes/:id | Remove resume and reports referencing it |
-| POST | /jobs/analyze | text of 10–16000 characters. Returns a new job and extracted requirements with evidence. Submit corrected text as a separate record |
+| POST | /jobs/analyze | text of 10–16000 characters. Returns a job and requirements. Optional external=true authorizes sending the posting to Gemini for additional verbatim details. Identical owner, text and external setting reuse the stored job. Submit corrected text as a separate record |
 | GET | /jobs or /jobs/:id | History or full description |
 | DELETE | /jobs/:id | Delete job and its dependent reports |
-| POST | /ats/analyze | resumeId and jobId. Requires reviewed resume. Returns stored report or reuses matching history |
+| POST | /ats/analyze | resumeId and jobId. Accepts owned extractions without changing confirmation. Returns stored report or reuses matching history |
 | GET | /ats/reports or /ats/reports/:id | History or full score, passages, warnings, recommendations and eligibility |
 | PATCH | /ats/reports/:id | saved boolean marks a favorite. All successful reports persist automatically |
 | DELETE | /ats/reports/:id | Delete one report without deleting its sources |

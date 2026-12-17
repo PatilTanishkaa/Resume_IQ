@@ -59,3 +59,8 @@ erDiagram
 ```
 
 These logical relationships require explicit ownership checks. Profiles use owner and remaining child collections use userId.
+
+
+## Workflow upgrade
+
+Target roles, preferred locations, employment preferences and technologies accept legacy comma-separated text or structured arrays. The profile validator converts text on save and removes case-insensitive duplicates. New arrays preserve commas inside individual values. The Python tailoring boundary receives joined strings. Owner-scoped partial unique indexes cover SHA-256 identities for uploaded bytes and for trimmed job text plus external consent. Legacy rows without identities remain untouched. Re-uploading identical bytes retrieves the existing document including any edits.

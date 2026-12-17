@@ -6,7 +6,7 @@ Studio.jsx loads data for Tailor, Builder, Research or Tracker. The authenticate
 
 React Router → Axios → Express → MongoDB. Express → authenticated FastAPI document processing and scoring. Each service builds independently. Local MongoDB and Atlas use the same models. Browsers never call Python. ATS scoring is deterministic.
 
-Analyzer.jsx coordinates the five review steps and AnalysisReport.jsx renders evidence. backend/routes/intelligence.js enforces authentication, ownership and review before orchestration. backend/services/intelligence.js validates Python JSON with Zod before persistence. The API probes the algorithm and model fingerprint for the cache, then requests scoring only on a miss. FastAPI uses typed Pydantic boundaries and runs the file parser in a separate process. See API_REFERENCE.md, AI_PIPELINE.md and ATS_ALGORITHM.md.
+Analyzer.jsx coordinates upload, job submission and report display before linking to Tailor and AnalysisReport.jsx renders evidence. backend/routes/intelligence.js enforces authentication, ownership and upload consent before orchestration. backend/services/intelligence.js validates Python JSON with Zod before persistence. The API probes the algorithm and model fingerprint for the cache, then requests scoring only on a miss. FastAPI uses typed Pydantic boundaries and runs the file parser in a separate process. See API_REFERENCE.md, AI_PIPELINE.md and ATS_ALGORITHM.md.
 
 ## API
 

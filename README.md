@@ -9,7 +9,7 @@ Students applying to several roles need a way to change emphasis while keeping c
 ## From profile to application
 
 1. Create an account, enter projects and confirm the facts you can support.
-2. Upload a PDF, DOCX, PNG or JPEG. Review extracted text and paste a job description.
+2. Upload a PDF, DOCX, PNG or JPEG. Paste a job description after automatic extraction. Uploads do not confirm profile facts.
 3. Inspect required skills, formatting, relevant passages and separate eligibility checks. The ResumeIQ Estimated ATS Compatibility Score is a weighted estimate. It cannot guarantee shortlisting.
 4. Review suggestions retrieved from confirmed facts, approve changes, compare scores and export a child version as PDF or DOCX. The builder supports two templates.
 5. Inspect job-based company information and track the application. Optional provider actions require consent.

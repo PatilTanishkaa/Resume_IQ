@@ -133,12 +133,70 @@ rules = {
 }
 
 
+def valid_title(value):
+    return bool(
+        len(value) <= 90
+        and len(value.split()) <= 10
+        and re.fullmatch(r"[\w &/().,+#–-]+", value)
+        and not re.search(
+            r"\b(?:you|we|will|are|must|shall|responsible|responsibilities|ensure|manage|coordinate|collaborate|deliver|prepare|build|work|assist|develop|provide|supporting|maintain|including|requires|seeking|looking|join|drive|lead the)\b",
+            value,
+            re.IGNORECASE,
+        )
+        and not value.endswith(".")
+    )
+
+
+def distinct(lines):
+    kept = []
+    keys = []
+    for line in lines:
+        words = set(re.findall(r"\w+", canonical(line))) - {
+            "the",
+            "a",
+            "an",
+            "and",
+            "to",
+            "will",
+            "you",
+            "responsibilities",
+            "responsible",
+            "for",
+        }
+        if not words or any(
+            words == other
+            or (len(words) > 5 and len(words & other) / len(words | other) >= 0.9)
+            for other in keys
+        ):
+            continue
+        kept.append(line)
+        keys.append(words)
+    return kept
+
+
+def alternatives(fragment):
+    hits = list(pattern.finditer(fragment))
+    for i in range(1, len(hits)):
+        gap = fragment[hits[i - 1].end() : hits[i].start()].strip(" ,").lower()
+        if gap not in ("or", "/"):
+            continue
+        first = i - 1
+        while first and fragment[
+            hits[first - 1].end() : hits[first].start()
+        ].strip() in (",", "/", "or"):
+            first -= 1
+        yield list(
+            dict.fromkeys(aliases[m.group().lower()] for m in hits[first : i + 1])
+        )
+
+
 def job(text: str) -> dict:
     fields = {}
     required = set()
     preferred = set()
     evidence = {}
     duties = []
+    groups = []
     mode = "unknown"
     for raw in text.splitlines():
         line = raw.strip(" •-\t")
@@ -160,11 +218,31 @@ def job(text: str) -> dict:
             for k, v in rules.items():
                 if re.search(v, line, re.IGNORECASE):
                     fields.setdefault(k, []).append(line)
-        if "title" not in fields:
-            for role in taxonomy["roles"]:
-                if role.lower() in line.lower():
-                    fields["title"] = [line]
-                    break
+        if key == "title" and sep and not valid_title(value.strip()):
+            fields.pop("title", None)
+        if not sep:
+            candidate, _, employer = (
+                re.split(r"\s+(at|@)\s+", line, maxsplit=1, flags=re.IGNORECASE)
+                if re.search(r"\s+(at|@)\s+", line, re.IGNORECASE)
+                else (line, None, "")
+            )
+            if valid_title(candidate) and (
+                candidate.lower() in {r.lower() for r in taxonomy["roles"]}
+                or re.search(
+                    r"\b(executive|developer|engineer|analyst|associate|manager|consultant|intern|specialist|designer|architect|scientist)$",
+                    candidate,
+                    re.IGNORECASE,
+                )
+            ):
+                fields.setdefault("title", [candidate])
+                if employer:
+                    fields.setdefault("company", ["Company: " + employer])
+        if company := re.match(
+            r"^([\w &.]{2,60}) is (?:hiring|looking for) (?:an? )?(.+)", line, re.IGNORECASE
+        ):
+            fields.setdefault("company", ["Company: " + company[1]])
+            if valid_title(company[2]):
+                fields.setdefault("title", [company[2]])
         for fragment in re.split(
             r";|(?<=[.!?])\s+|,\s*(?=preferred|required|optional)",
             line,
@@ -177,15 +255,30 @@ def job(text: str) -> dict:
             ):
                 mode = "preferred"
             elif re.search(
-                r"required|must|mandatory|requirements|essential",
+                r"required|must|mandatory|requirements|essential|qualifications|proficiency in|experience with|skills needed",
                 fragment,
                 re.IGNORECASE,
             ):
                 mode = "required"
-            elif re.search(r"responsibilit|duties|you will", fragment, re.IGNORECASE):
+            elif re.search(r"responsibilit|duties|you will", fragment, re.IGNORECASE) or re.match(
+                r"(?:manage|support|prepare|build|develop|collaborate|coordinate|maintain|deliver|ensure|analyse|analyze)\b",
+                fragment,
+                re.IGNORECASE,
+            ):
                 mode = "duties"
-            if mode == "duties" and (not sep or value.strip()):
-                duties.append(fragment)
+            if mode == "duties" and not key:
+                duty = re.sub(
+                    r"^(?:key )?(?:responsibilities|duties)\s*:?\s*",
+                    "",
+                    fragment,
+                    flags=re.IGNORECASE,
+                )
+                if duty.strip():
+                    duties.append(duty.strip())
+            if mode in ("required", "preferred"):
+                for group in alternatives(fragment):
+                    if len(group) > 1:
+                        groups.append((mode, group))
             for s in skills(fragment):
                 if line not in evidence.setdefault(s, []):
                     evidence[s].append(line)
@@ -193,14 +286,21 @@ def job(text: str) -> dict:
                     required.add(s)
                 elif mode == "preferred":
                     preferred.add(s)
+    for kind, group in reversed(groups):
+        target = required if kind == "required" else preferred
+        if set(group) <= target:
+            target.difference_update(group)
+            target.add(" or ".join(group))
+    covered = {x for item in required | preferred for x in item.split(" or ")}
     return {
         "company": fields.get("company", [""])[0].partition(":")[2].strip(),
-        "title": fields.get("title", [""])[0].split(":", 1)[-1].strip(),
+        "title": fields.get("title", [""])[0].split(":", 1)[-1].strip()
+        or "Untitled job",
         "fields": fields,
         "required": sorted(required),
         "preferred": sorted(preferred - required),
         "tools": skills(text),
-        "unclassified": sorted(set(evidence) - required - preferred),
+        "unclassified": sorted(set(evidence) - covered),
         "evidence": evidence,
-        "responsibilities": duties,
+        "responsibilities": distinct(duties),
     }

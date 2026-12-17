@@ -17,11 +17,27 @@ import {
   analysis,
 } from "../services/intelligence.js";
 
-import {reserve} from "./studio.js"
+import { reserve } from "./studio.js";
 const router = Router();
-const digest=(value)=>createHash("sha256").update(value).digest("hex")
-async function reuse(Model,key,body){
- return Model.findOneAndUpdate(key,{$setOnInsert:{...body,__v:0,createdAt:new Date(),updatedAt:new Date()}},{upsert:true,returnDocument:"after",timestamps:false,setDefaultsOnInsert:true})
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+async function reuse(Model, key, body) {
+  return Model.findOneAndUpdate(
+    key,
+    {
+      $setOnInsert: {
+        ...body,
+        __v: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    },
+    {
+      upsert: true,
+      returnDocument: "after",
+      timestamps: false,
+      setDefaultsOnInsert: true,
+    },
+  );
 }
 router.post("/resumes/:id/import-skill", authenticate, async (req, res) => {
   if (req.get("X-Account") !== req.user.id)
@@ -147,6 +163,9 @@ router.post("/resumes/upload", throttle, async (req, res) => {
       415,
       "File extension, content and MIME type must match a PDF, DOCX, PNG or JPEG.",
     );
+  const key = { ...req.owner, identity: digest(file.buffer) };
+  const existing = await Resume.findOne(key);
+  if (existing) return res.status(201).json({ data: existing });
   const parsed = await internal(
     "documents/parse?kind=" + kind,
     documentSchema,
@@ -154,7 +173,7 @@ router.post("/resumes/upload", throttle, async (req, res) => {
   );
   const filename = file.originalname.replace(/[^\w .()-]/g, "_").slice(-120);
   res.status(201).json({
-    data: await reuse(Resume,key,{
+    data: await reuse(Resume, key, {
       ...req.owner,
       filename,
       fileType: kind,
@@ -164,7 +183,11 @@ router.post("/resumes/upload", throttle, async (req, res) => {
 });
 for (const [route, Model, fields] of [
   ["resumes", Resume, "filename fileType confirmed createdAt"],
-  ["ats/reports", Report, "filename title company score saved createdAt resumeId jobId"],
+  [
+    "ats/reports",
+    Report,
+    "filename title company score saved createdAt resumeId jobId",
+  ],
   ["jobs", Job, "title company createdAt"],
 ]) {
   router.get("/" + route, async (req, res) => {
@@ -233,15 +256,21 @@ router.patch("/resumes/:id", throttle, async (req, res) => {
 });
 router.post("/jobs/analyze", throttle, async (req, res) => {
   const { text, external } = z
-    .strictObject({ text: z.string().trim().min(10).max(16000),external:z.boolean().default(false) })
+    .strictObject({
+      text: z.string().trim().min(10).max(16000),
+      external: z.boolean().default(false),
+    })
     .parse(req.body);
-  const key={...req.owner,identity:digest(JSON.stringify([text,external]))}
-  const existing=await Job.findOne(key)
-  if(existing)return res.status(201).json({data:existing})
-  if(external)await reserve(req,"gemini")
-  const parsed = await internal("jobs/parse", requirements, { text,external });
+  const key = {
+    ...req.owner,
+    identity: digest(JSON.stringify([text, external])),
+  };
+  const existing = await Job.findOne(key);
+  if (existing) return res.status(201).json({ data: existing });
+  if (external) await reserve(req, "gemini");
+  const parsed = await internal("jobs/parse", requirements, { text, external });
   res.status(201).json({
-    data: await reuse(Job,key,{
+    data: await reuse(Job, key, {
       ...req.owner,
       text,
       company: parsed.company,
@@ -282,7 +311,8 @@ router.post("/ats/analyze", throttle, async (req, res) => {
         ...data,
         resumeId,
         jobId,
-        filename:cv.filename,title: jd.title,
+        filename: cv.filename,
+        title: jd.title,
         company: jd.company,
       },
     },

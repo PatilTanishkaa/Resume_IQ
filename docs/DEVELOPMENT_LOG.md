@@ -1,5 +1,9 @@
 # Development log
 
+## 2026-12-18 - Workflow refinement
+
+Added searchable profile inputs and array compatibility, automatic upload, four-step navigation, owner-scoped deduplication, optional consent-based Gemini job details with deterministic fallback and version 2.1.0 alternative-aware matching. Replaced the technical report with filterable requirements. Kept source entries by default with explicit replacement, added builder visibility controls and refreshed browser checks. External extraction used mocked provider responses. Only the Deloitte role and company were available, so its fixture is synthetic.
+
 ## 2026-12-17 · Phase 4
 
 Reviewed staged and working code. Added erasure, privacy disclosure, production validation, upload limits, stale review checks, probes and route splitting. Fixed erasure and refresh regressions. Expanded synthetic tests and recorded screenshots and timings in TEST_REPORT.md. Added Docker, Render, audit, handbook, portfolio and daily labs. Local review only.
