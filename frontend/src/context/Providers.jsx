@@ -29,7 +29,13 @@ export function Providers({ children }) {
     return () => window.removeEventListener("expired", expire);
   }, []);
   async function submit(path, body) {
-    const result = await api.post("/auth/" + path, body);
+    const result =
+      path === "account"
+        ? await api.delete("/auth/account", {
+            headers: { "X-Account": user.id },
+            data: body,
+          })
+        : await api.post("/auth/" + path, body);
     setUser(result);
     setError("");
   }

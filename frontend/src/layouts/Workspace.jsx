@@ -32,7 +32,15 @@ export default function Workspace() {
   const [error, setError] = useState("");
   const path = useLocation().pathname.split("/")[2] || "";
   return (
-    <div className="workspace">
+    <div
+      className="workspace"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setOpen(false);
+          e.currentTarget.querySelector("details")?.removeAttribute("open");
+        }
+      }}
+    >
       {open && (
         <button
           aria-label="Close sidebar"
@@ -40,7 +48,7 @@ export default function Workspace() {
           onClick={() => setOpen(false)}
         />
       )}
-      <aside className={open ? "shown" : ""}>
+      <aside id="sidebar" className={open ? "shown" : ""}>
         <div className="bar">
           <Brand />
           <button
@@ -61,7 +69,6 @@ export default function Workspace() {
             >
               <Icon />
               {title}
-              {i > 1 && i < 8 && <small>Soon</small>}
             </NavLink>
           ))}
         </nav>
@@ -71,6 +78,8 @@ export default function Workspace() {
           <button
             className="lg:hidden"
             aria-label="Open menu"
+            aria-controls="sidebar"
+            aria-expanded={open}
             onClick={() => setOpen(true)}
           >
             <Menu />

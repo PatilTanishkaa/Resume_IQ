@@ -1,0 +1,36 @@
+{
+  "roles": {
+    "Software Engineer": "Java|Python|C|C++|C#|.NET|Object-oriented programming|Git|REST API|Algorithms|Data structures",
+    "Full Stack Developer": "React|Node.js|Express|MongoDB|JavaScript|TypeScript|SQL",
+    "Frontend Developer": "HTML|CSS|JavaScript|React|Angular|Vue|Tailwind CSS|Accessibility",
+    "Backend Developer": "Node.js|Django|FastAPI|Spring Boot|PostgreSQL|MySQL|Redis|Docker|Go|PHP",
+    "Data Analyst": "Microsoft Excel|SQL|Tableau|Power BI|Data visualization|Python|Pandas|Statistics",
+    "Data Engineer": "Spark|ETL|Airflow|AWS|Azure|Kafka|Snowflake",
+    "Business Analyst": "Stakeholder management|Requirements gathering|Business analysis|Process mapping|Communication|Jira",
+    "System Engineer": "Linux|Networking|Kubernetes|Bash|Windows Server",
+    "QA Engineer": "Selenium|Playwright|Manual testing|Automation testing|Postman|Cypress",
+    "AI/ML Engineer": "Machine learning|Deep learning|NLP|TensorFlow|PyTorch|Scikit-learn|NumPy|spaCy",
+    "Business Development Associate": "Lead generation|Prospecting|Market research|Negotiation",
+    "Sales Associate": "Sales|Cold calling|Customer relationship management|Salesforce|HubSpot",
+    "Customer Success Associate": "Customer success|Onboarding|Customer retention|Customer support|Communication",
+    "Client Relationship Manager": "Account management|Relationship management|Negotiation",
+    "Product Associate": "Product management|User research|Agile|Product roadmapping|Figma",
+    "Operations Analyst": "Operations management|Process improvement|Reporting|Microsoft Excel",
+    "Marketing Associate": "SEO|Digital marketing|Content marketing|Google Analytics|Social media marketing"
+  },
+  "aliases": {
+    "JavaScript": "JS",
+    "React": "ReactJS|React.js",
+    "Node.js": "NodeJS|Node JS",
+    "Express": "Express.js|ExpressJS",
+    "PostgreSQL": "Postgres",
+    "REST API": "RESTful API|REST APIs|RESTful APIs",
+    "Microsoft Excel": "MS Excel|Excel",
+    "Object-oriented programming": "OOP|Object oriented programming",
+    "Customer relationship management": "CRM",
+    "Machine learning": "ML",
+    "NLP": "Natural language processing",
+    "Vue": "Vue.js",
+    "Scikit-learn": "sklearn"
+  }
+}

@@ -1,0 +1,14 @@
+**
+!ai-service/
+ai-service/**
+!ai-service/requirements.txt
+!ai-service/Dockerfile
+!ai-service/app/
+ai-service/app/**
+!ai-service/app/*.py
+!ai-service/app/*.json
+!scripts/
+scripts/**
+!scripts/fetch_models.py
+**/.env*
+**/__pycache__/

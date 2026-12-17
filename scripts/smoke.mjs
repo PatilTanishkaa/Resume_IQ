@@ -2,6 +2,7 @@
 import { chromium } from "../.local/node_modules/playwright/index.mjs";
 import mongoose from "../backend/node_modules/mongoose/index.js";
 import { spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -63,12 +64,33 @@ try {
     await ready("http://localhost:15000/api/health")
   ).json();
   assert.deepEqual(health.data, { database: true, ai: true });
+  const buffer = execFileSync(
+    process.platform === "win32"
+      ? "ai-service/.venv/Scripts/python.exe"
+      : "ai-service/.venv/bin/python",
+    [
+      "-c",
+      "import pymupdf,sys; doc=pymupdf.open(); page=doc.new_page(); page.insert_text((50,50),'Sample Student\\nstudent@example.org\\nSkills\\nPython SQL\\nEducation\\nGraduation year: 2025\\nProjects\\nBuilt reports with Python');sys.stdout.buffer.write(doc.tobytes())",
+    ],
+  );
   console.log("Database and authenticated AI health passed");
   browser = await chromium.launch({
     channel: process.env.BROWSER_CHANNEL || "msedge",
   });
   for (const width of [1440, 375]) {
-    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    // Both runs use the same loopback IP. Allow the rate window to reset.
+    if (width === 375) await sleep(61000);
+    const context = await browser.newContext({
+      viewport: { width, height: 850 },
+    });
+    const page = await context.newPage();
+    const capture = async (tab, name) => {
+      await tab.evaluate(() => document.fonts.ready);
+      await tab.screenshot({
+        path: "docs/screenshots/" + name + "-" + width + ".png",
+        animations: "disabled",
+      });
+    };
     page.setDefaultTimeout(30000);
     page.on("pageerror", (e) => console.error(e.message));
     const click = (name) =>
@@ -79,6 +101,7 @@ try {
     await page.waitForURL("**/login");
     await page.goto(origin);
     await page.getByText("Every opportunity.").waitFor();
+    await capture(page, "landing");
     await check(page);
     await click("Use dark theme");
     await page.reload();
@@ -91,6 +114,11 @@ try {
       await page.locator("#password").fill(password);
     };
     await fill("Full name", "Sample Student");
+    await click("Create account");
+    assert.equal(
+      await page.locator("form").evaluate((form) => form.checkValidity()),
+      false,
+    );
     await login();
     await click("Create account");
     await page.getByText("Welcome, Sample").waitFor();
@@ -119,6 +147,234 @@ try {
     await login();
     await click("Sign in");
     await page.getByText("Welcome, Sample").waitFor();
+    await page.goto(origin + "/dashboard/ats");
+    page.setDefaultTimeout(100000);
+    const input = page.locator("input[type=file]");
+    await input.setInputFiles({
+      name: "example.pdf",
+      mimeType: "application/pdf",
+      buffer,
+    });
+    await page.getByRole("checkbox").check();
+    await click("Upload and extract");
+    await page.getByLabel("Resume text").waitFor();
+    page.on("dialog", (dialog) => dialog.accept());
+    await page.getByText(/Optional .*Add a skill/).click();
+    await page
+      .getByLabel("Skill category")
+      .selectOption("Programming languages");
+    await click("Review and add skill");
+    await page.getByText(/Added Python/).waitFor();
+    await check(page);
+    await click("Confirm reviewed resume");
+    await page
+      .getByLabel("Job description")
+      .fill(
+        "Company: Example\nJob title: Data Analyst\nRequired: Python, SQL\nPreferred: Tableau\nGraduation year: 2026\nResponsibilities: Built reports with Python",
+      );
+    await click("Extract requirements");
+    await click("Confirm requirements");
+    await click("Run analysis");
+    await page
+      .getByText("ResumeIQ Estimated ATS Compatibility Score")
+      .waitFor();
+    await page.getByText("Eligibility · Does not meet requirement").waitFor();
+    await capture(page, "analysis");
+    await check(page);
+    await click("Save report");
+    await page.getByText("Unsave report").waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: /Data Analyst .*100/ }).click();
+    await page.getByText("Unsave report").waitFor();
+    const api = "http://localhost:15000/api";
+    const headers = { Origin: origin, "X-ResumeIQ": "1" };
+    const other = await browser.newContext();
+    assert.equal(
+      (
+        await other.request.post(api + "/auth/register", {
+          headers,
+          data: {
+            name: "Other",
+            email: "other" + width + "@example.org",
+            password,
+          },
+        })
+      ).status(),
+      201,
+    );
+    const reports = async () => {
+      const response = await page.request.get(api + "/ats/reports");
+      assert.equal(response.status(), 200);
+      return (await response.json()).data;
+    };
+    const [row] = await reports();
+    const original = async () =>
+      (await (await page.request.get(api + "/resumes/" + row.resumeId)).json())
+        .data.original;
+    const source = await original();
+    for (const path of [
+      "/ats/reports/" + row._id,
+      "/resumes/" + row.resumeId,
+      "/jobs/" + row.jobId,
+    ]) {
+      assert.equal((await other.request.get(api + path)).status(), 404);
+      assert.equal(
+        (await other.request.delete(api + path, { headers })).status(),
+        404,
+      );
+    }
+    const data = { resumeId: row.resumeId, jobId: row.jobId };
+    assert.equal(
+      (
+        await other.request.post(api + "/ats/analyze", { headers, data })
+      ).status(),
+      404,
+    );
+    assert.equal(
+      (
+        await (
+          await page.request.post(api + "/ats/analyze", { headers, data })
+        ).json()
+      ).data._id,
+      row._id,
+    );
+    assert.equal(
+      (
+        await other.request.post(api + "/resumes/upload", {
+          headers: { ...headers, "X-Store-Text": "yes" },
+          multipart: {
+            file: {
+              name: "fake.pdf",
+              mimeType: "application/pdf",
+              buffer: Buffer.from("invalid"),
+            },
+          },
+        })
+      ).status(),
+      415,
+    );
+    const studio = await page.context().newPage();
+    studio.setDefaultTimeout(18000);
+    studio.on("dialog", (dialog) => dialog.accept());
+    studio.on("pageerror", (e) => console.error(e.message));
+    studio.on("response", (response) => {
+      if (response.status() >= 400)
+        console.log(
+          "Studio response",
+          response.status(),
+          new URL(response.url()).pathname,
+        );
+    });
+    const press = (name) =>
+      studio.getByRole("button", { name, exact: true }).click();
+    await studio.goto(origin + "/dashboard/tailor?report=" + row._id);
+    await press("Generate suggestions");
+    await press("Reject");
+    await press("Reset");
+    await studio.getByText("Edit wording").click();
+    await studio
+      .getByLabel("Edited suggestion")
+      .fill("Python and invented 500% sales");
+    await press("Validate and save edit");
+    await studio.getByText(/Manual verification required/).waitFor();
+    await press("Reset");
+    await press("Accept");
+    await capture(studio, "tailor");
+    await studio.getByText("approved", { exact: true }).waitFor();
+    await studio.getByLabel(/Also retain/).check();
+    await press("Create version and rescore");
+    await studio.getByText("Preview and download").click();
+    await check(studio);
+    for (const format of ["PDF", "DOCX"]) {
+      const download = studio.waitForEvent("download");
+      await press("Download " + format);
+      assert.equal(await (await download).failure(), null);
+    }
+    const versions = (
+      await (await page.request.get(api + "/resumes/versions")).json()
+    ).data;
+    assert.equal(versions.length, 2);
+    const version = versions.find((v) => v.after);
+    assert.equal(version.before.algorithm, version.after.algorithm);
+    assert.equal(version.approved.length, 1);
+    assert.equal(await original(), source);
+    assert(!JSON.stringify(version.blocks).includes("500%"));
+    assert.equal(
+      (
+        await other.request.get(
+          api + "/resumes/versions/" + version._id + "/export",
+        )
+      ).status(),
+      404,
+    );
+    assert.equal(
+      (
+        await other.request.get(api + "/tailor/suggestions/" + row._id)
+      ).status(),
+      404,
+    );
+    await press("Duplicate / restore as new");
+    await studio
+      .getByText("Resume history")
+      .locator("select")
+      .locator("option")
+      .nth(3)
+      .waitFor({ state: "attached" });
+    await studio.goto(origin + "/dashboard/companies");
+    await press("Research company");
+    await studio.getByText(/search not requested/).waitFor();
+    await press("Save report");
+    await studio.getByText("Unsave report").waitFor();
+    await check(studio);
+    await studio.goto(origin + "/dashboard/applications");
+    await studio.getByLabel("Job description").selectOption(row.jobId);
+    await studio.getByLabel("Resume version").selectOption(version._id);
+    await studio.getByLabel("ATS report").selectOption(row._id);
+    await press("Save application");
+    await press("Edit");
+    await studio
+      .getByRole("combobox", { name: /Status/ })
+      .selectOption("Applied");
+    await press("Save changes");
+    await studio
+      .locator(".pill")
+      .getByText("Applied")
+      .or(studio.locator("span.pill").filter({ hasText: "Applied" }))
+      .first()
+      .waitFor();
+    await check(studio);
+    await press("Delete");
+    await studio.getByText("No matching applications yet.").waitFor();
+    await studio.goto(origin + "/dashboard/builder");
+    await studio.getByRole("button", { name: "Save draft" }).waitFor();
+    await check(studio);
+    await studio.goto(origin + "/privacy");
+    await studio.getByRole("heading", { name: "Privacy policy" }).waitFor();
+    await check(studio);
+    await studio.close();
+    await other.close();
+    // The two synthetic accounts share a loopback IP. Wait for the current window before cleanup.
+    const probe = await page.request.get(api + "/auth/me");
+    if (Number(probe.headers()["x-ratelimit-remaining"]) < 14)
+      await sleep(61000);
+    await click("Delete report");
+    await page.getByText("No reports on this page.").waitFor();
+    assert.equal((await reports()).length, 0);
+    for (const path of ["/resumes/" + row.resumeId, "/jobs/" + row.jobId]) {
+      assert.equal(
+        (await page.request.delete(api + path, { headers })).status(),
+        200,
+      );
+      assert.equal((await page.request.get(api + path)).status(), 404);
+    }
+    await page.goto(origin + "/dashboard/settings");
+    await page.getByText("Delete account", { exact: true }).click();
+    await page.getByLabel("Current password").fill(password);
+    await page.getByLabel("Type DELETE").fill("DELETE");
+    await check(page);
+    await click("Permanently delete account");
+    await page.waitForURL("**/login");
+    assert.equal((await page.request.get(api + "/auth/me")).status(), 401);
     console.log("Browser passed at width", width);
     await page.close();
   }
@@ -129,5 +385,3 @@ try {
   if (mongoose.connection.name === db) await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
 }
-
-

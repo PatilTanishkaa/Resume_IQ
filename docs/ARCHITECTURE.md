@@ -1,6 +1,12 @@
 # Architecture and API
 
-React Router → Axios → Express → MongoDB. Express → authenticated FastAPI health check. Each service builds independently. Local MongoDB and Atlas use the same models. No browser AI endpoint, provider calls or document uploads exist.
+## Phase 3
+
+Studio.jsx loads data for Tailor, Builder, Research or Tracker. The authenticated Express router backend/routes/studio.js validates references, allocates provider usage, persists decisions and owns versions. The service boundary remains Express to FastAPI via authenticated requests. Existing ATS scoring has no dependency on Gemini or web search. Provider access is optional and scoped to individual user actions. See RAG_ARCHITECTURE.md, RESUME_TAILORING.md and COMPANY_INTELLIGENCE.md.
+
+React Router → Axios → Express → MongoDB. Express → authenticated FastAPI document processing and scoring. Each service builds independently. Local MongoDB and Atlas use the same models. Browsers never call Python. ATS scoring is deterministic.
+
+Analyzer.jsx coordinates the five review steps and AnalysisReport.jsx renders evidence. backend/routes/intelligence.js enforces authentication, ownership and review before orchestration. backend/services/intelligence.js validates Python JSON with Zod before persistence. The API probes the algorithm and model fingerprint for the cache, then requests scoring only on a miss. FastAPI uses typed Pydantic boundaries and runs the file parser in a separate process. See API_REFERENCE.md, AI_PIPELINE.md and ATS_ALGORITHM.md.
 
 ## API
 
@@ -32,4 +38,34 @@ Passwords require 10 characters, a letter and a digit, capped at 72 UTF-8 bytes 
 
 The API supplies field definitions to avoid drift between form sections and allowed input. Completion is the rounded percentage of six confirmed areas, counting projects or employment for practical work. It is independent of ATS performance.
 
-FastAPI is stateless. Express checks its identity with a bounded timeout and no redirects. Use private networking or HTTPS. Before adding Gemini, define a provider-independent interface, consent and withdrawal flow, minimal data disclosure and source-grounded validation. Treat extracted text as untrusted. Future retrieval must enforce owner filters before searching and retain citations. See DATABASE_DESIGN.md for deletion requirements.
+FastAPI is stateless. Production uses authenticated HTTPS with redirects disabled. Confirmed facts are scoped before ranking. External selection and search require separate opt-ins.
+
+## Release flow
+
+```mermaid
+sequenceDiagram
+  actor Student
+  participant UI as React
+  participant API as Express
+  participant DB as MongoDB
+  participant AI as FastAPI
+  Student->>UI: Review resume and job
+  UI->>API: Analyze owned IDs with cookie
+  API->>DB: Verify identity and sources
+  API->>AI: Check scoring fingerprint
+  API->>DB: Find owner report
+  opt Cache miss
+    API->>AI: Score reviewed text and job
+    AI-->>API: Evidence and eligibility
+    API->>DB: Save validated analysis
+  end
+  API-->>UI: Private report
+  Student->>UI: Review suggestions
+  UI->>API: Apply decisions
+  API->>DB: Recheck source and confirmed facts
+  API->>AI: Recalculate score
+  API->>DB: Save version lineage
+  API-->>UI: Comparison and downloads
+```
+
+React defers Career, Analyzer and Studio. Express /readyz isolates DB readiness from optional AI availability. Python /livez does not warm the model. See [deployment](DEPLOYMENT.md).

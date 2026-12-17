@@ -94,6 +94,9 @@ export default function AuthPage({ register }) {
               ? "Already registered? Sign in"
               : "New here? Create an account"}
           </Link>
+          <Link className="accent text-center" to="/privacy">
+            Privacy policy
+          </Link>
         </form>
       </main>
     </>

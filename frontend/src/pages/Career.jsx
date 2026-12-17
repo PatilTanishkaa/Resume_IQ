@@ -28,6 +28,13 @@ function Progress({ value }) {
   );
 }
 function Overview({ value, name }) {
+  const [apps, setApps] = useState();
+  useEffect(() => {
+    api
+      .get("/applications")
+      .then(setApps)
+      .catch(() => setApps(null));
+  }, []);
   return (
     <div className="grid gap-6">
       <h2>Welcome, {name.split(" ")[0]}</h2>
@@ -43,7 +50,7 @@ function Overview({ value, name }) {
         <Link className="panel" to="/dashboard/ats">
           <ScanText />
           <h3 className="my-3">Analyze a resume</h3>
-          <p>Coming soon</p>
+          <p>Compare a resume with a job description</p>
         </Link>
       </div>
       <div className="grid md:grid-cols-3 gap-5">
@@ -55,7 +62,20 @@ function Overview({ value, name }) {
           <div className="panel" key={title}>
             <Icon />
             <h3 className="my-3">{title}</h3>
-            <p>No activity yet. Coming soon.</p>
+            {title === "Applications" ? (
+              <Link to="/dashboard/applications">
+                {apps
+                  ? apps.length +
+                    " tracked · " +
+                    apps.filter((a) => a.status === "Interview").length +
+                    " interviewing"
+                  : "Open tracker"}
+              </Link>
+            ) : (
+              <Link className="accent" to="/dashboard/ats">
+                Open history
+              </Link>
+            )}
           </div>
         ))}
       </div>
@@ -238,8 +258,8 @@ export default function Career({ edit }) {
     <div className="grid gap-4">
       <Progress value={data.completion} />
       <p>
-        Each entry is a manual fact. Save it as a draft or confirm it yourself.
-        Independent verification is unavailable.
+        Save an entry as a draft or confirm it yourself. Independent
+        verification is unavailable.
       </p>
       {error && (
         <p className="sticky top-2 panel" role="alert">
@@ -284,7 +304,8 @@ export default function Career({ edit }) {
               <div key={f.id} className="entry">
                 <strong>{f.fields[names[0]]}</strong>
                 <small>
-                  {f.confirmedAt ? "Confirmed by you" : "Draft"} · Manual
+                  {f.confirmedAt ? "Confirmed by you" : "Draft"} ·{" "}
+                  {f.source === "resume" ? "Resume" : "Manual"}
                 </small>
                 <div className="flex gap-4">
                   <button

@@ -152,7 +152,9 @@ export default function Landing() {
                   <i>
                     <Icon />
                   </i>
-                  <small>{i ? "Coming soon" : "Available now"}</small>
+                  <small>
+                    {i === 3 ? "JD + optional search" : "Available now"}
+                  </small>
                 </div>
                 <h3 className="my-3">{title}</h3>
                 <p>{detail}</p>
@@ -190,8 +192,8 @@ export default function Landing() {
           <p>
             Only your account can open your profile in the app. Your
             confirmation is a personal statement, separate from independent
-            verification. Future AI tools will require consent and must preserve
-            your facts.
+            verification. You decide whether to send selected excerpts to
+            external providers.
           </p>
         </section>
       </main>
@@ -199,7 +201,7 @@ export default function Landing() {
         <Brand />
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
-        <a href="#privacy">Privacy</a>
+        <Link to="/privacy">Privacy policy</Link>
         {action}
       </footer>
     </div>

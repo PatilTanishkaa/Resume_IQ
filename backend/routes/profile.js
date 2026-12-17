@@ -52,6 +52,7 @@ profile.put("/", async (req, res) => {
       section,
       fields,
       createdAt: prev?.createdAt,
+      source: unchanged ? prev.source : "manual",
       confirmedAt: confirmed
         ? (unchanged && prev.confirmedAt) || new Date()
         : null,

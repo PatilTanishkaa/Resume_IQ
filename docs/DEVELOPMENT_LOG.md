@@ -1,5 +1,25 @@
 # Development log
 
+## 2026-12-17 · Phase 4
+
+Reviewed staged and working code. Added erasure, privacy disclosure, production validation, upload limits, stale review checks, probes and route splitting. Fixed erasure and refresh regressions. Expanded synthetic tests and recorded screenshots and timings in TEST_REPORT.md. Added Docker, Render, audit, handbook, portfolio and daily labs. Local review only.
+
+## 2026-12-17 · Phase 3
+
+Preserved the pre-existing uncommitted Phase 2 work and verified the baseline. Added app/providers.py, studio.py and exporter.py, the owned studio models and router, five frontend pages, dashboard integration, documentation and synthetic tests. ReportLab 4.5.1 was installed in the service virtual environment.
+
+Selected constrained Gemini planning over unrestricted generation to retain exact evidence checks. The browser requests optional provider access explicitly. No configured Gemini or search credentials were detected. Local templates use the existing ranking model. Company reports separate JD evidence and unverified public excerpts. ATS uses the existing deterministic service. Retained extracted source text and separate immutable content snapshots while keeping original binaries ephemeral.
+
+Fixed invalid optional listing URLs causing server errors. Updated smoke automation for multiple tabs and accessible dropdown targeting. Final checks passed with 17 Python tests, one expanded backend integration suite, lint, production build and browser runs at desktop and mobile widths. See TEST_REPORT.md for coverage and exclusions. No deployment, interview handbook, commit or push.
+
+## 2026-12-17 · Phase 2
+
+Rechecked Phase 1 against local MongoDB and FastAPI before changing the application. Integrated bounded in-memory uploads, disposable parser processes, native extraction and English Tesseract OCR, source-preserving review, explicit skill import, rule-based job extraction, editable taxonomy, lexical retrieval, local quantized MiniLM, versioned scoring and independent eligibility. Added owned resume, job and report collections with history, favorites, duplicate reuse and deletion. Integrated a five-step analyzer with the existing protected layout and themes.
+
+The initial dependency download was blocked by sandbox networking. Installation completed in the project environment after approval. Vite required access beyond the sandbox to resolve its config. The installed tokenizer required compilation before encoding. Corrected the adapter and verified actual semantic inference. The first combined browser run ended during the second deletion check. Spacing out the runs for the per-IP rate window and checking HTTP status explicitly produced two passing browser flows.
+
+Final local results include 12 Python tests, one backend lifecycle suite, Ruff, pip check, JavaScript lint, Vite build and Edge desktop and mobile workflows. See TEST_REPORT.md for details and test boundaries. The AI helper verified local files. The compact model directory is active by default. A separate ignored full-size model download was left unused. No Atlas or Render verification, Git commit or push. Generation, research and RAG remain deferred.
+
 ## 2026-12-17 · Phase 1
 
 Started with only .git on main, no commits and origin pointing at https://github.com/PatilTanishkaa/Resume_IQ.git. No previous repository was used. Local versions were Git 2.47.1.windows.1, Node 24.21.0, npm 11.19.0, Python 3.13.5 and pip 26.3.

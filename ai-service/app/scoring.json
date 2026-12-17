@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "threshold": 0.42,
+  "lexicalThreshold": 0.18,
+  "weights": {
+    "Required skills": 30,
+    "Experience and projects": 20,
+    "Semantic similarity": 15,
+    "Keyword coverage": 10,
+    "Formatting": 10,
+    "Education and qualifications": 10,
+    "Completeness": 5
+  }
+}

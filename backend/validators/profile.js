@@ -69,6 +69,11 @@ export const categories = {
 };
 export const single = Object.keys(sections).slice(0, 2);
 const field = (name, section) => {
+  if (["Target roles","Preferred locations","Employment preferences","Technologies"].includes(name))
+    return z.union([z.string().trim().min(1).max(2000),z.array(z.string().trim().min(1).max(2000)).min(1).max(200)]).transform(value=>{
+      const values=Array.isArray(value)?value:value.split(",").map(v=>v.trim()).filter(Boolean)
+      return values.filter((v,i)=>values.findIndex(x=>x.toLowerCase()===v.toLowerCase())===i)
+    }).refine(v=>v.length>0 && v.join(",").length<=2000)
   if (name === "Category") return z.enum(categories[section]);
   if (name === "Email") return z.email().max(254);
   if (name === "Phone")

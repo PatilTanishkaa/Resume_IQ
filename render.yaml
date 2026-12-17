@@ -1,0 +1,75 @@
+services:
+  - type: web
+    name: resumeiq-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: .
+    healthCheckPath: /livez
+    autoDeployTrigger: "off"
+    envVars:
+      - key: AI_SERVICE_KEY
+        generateValue: true
+      - key: SEMANTIC
+        value: "off"
+      - key: MAX_FILE_MB
+        value: "5"
+      - key: MAX_PAGES
+        value: "8"
+  - type: web
+    name: resumeiq-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /readyz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_SERVICE_KEY
+        fromService:
+          type: web
+          name: resumeiq-ai
+          envVarKey: AI_SERVICE_KEY
+      - key: AI_URL
+        sync: false
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: CROSS_SITE
+        value: "false"
+  - type: web
+    name: resumeiq-ui
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"

@@ -9,6 +9,10 @@ Help early-career applicants maintain an accurate career history and eventually 
 - docs records product scope, design, database and actual tests. Update with each material change.
 
 ## Invariants
+
+- For Phase 3 preserve the consent boundary and constrained provider plan. Never trust client approval or provider prose as proof. Recheck current confirmed facts, revision and owner. Keep exports version-scoped and re-extract both formats. Run scripts/smoke.mjs against disposable local services. Do not deploy without separate authorization.
+
+- Phase 2 processing goes through backend/routes/intelligence.js. Keep original bytes ephemeral. Preserve the review and confirmation boundary, owner-scoped hashes and the separation of eligibility from compatibility. Read docs/ATS_ALGORITHM.md and docs/TEST_REPORT.md before changing scoring. Update the algorithm version, labeled tests and explanations together. Check both MiniLM and lexical modes.
 - Derive ownership from authenticated sessions. Scope all private reads and writes. Preserve unique indexes, timestamps, fact IDs and revision checks. Never accept verification metadata from clients.
 - Keep secrets in ignored environments, sample files blank of secrets, tokens in HttpOnly cookies. Restrict origins, require mutation headers, rate limit, avoid logging personal content, credentials or raw exceptions.
 - Future generation requires consent and confirmed source facts. Cite stable fact IDs and retain provenance. Never invent metrics, roles or skills. Keep independent evidence distinct from user confirmation.

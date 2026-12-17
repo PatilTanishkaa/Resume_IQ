@@ -14,9 +14,9 @@ const fact = new Schema(
   {
     id: { type: String, required: true },
     section: String,
-    fields: { type: Map, of: String },
+    fields: { type: Map, of: Schema.Types.Mixed },
     confirmedAt: Date,
-    source: { type: String, enum: ["manual"], default: "manual" },
+    source: { type: String, enum: ["manual", "resume"], default: "manual" },
     independentlyVerified: { type: Boolean, default: false },
   },
   { _id: false, timestamps: true },
